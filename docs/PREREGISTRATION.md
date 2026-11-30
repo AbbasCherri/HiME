@@ -35,3 +35,8 @@ The values live in committed files, not in this text:
 - Paired standard error in the V0 one-standard-error rule.
 - Flagged chips kept, with a 0/1 feature in the image expert.
 - Baselines adapted to the hierarchy as stated in `hime/baselines.py`, `hime/multimodal.py` and `hime/arms.py`.
+
+## Deviations after the freeze
+- `freeze-v1.1` fixes non-finite results in baseline code paths (B4, B5, B6, B9 in a few worlds) and adds two
+  exploratory outputs (rounds to target, a placement map). Hypotheses, arms, seeds, settings and the
+  preregistered statistics are unchanged. Details and evidence: docs/STATUS.md.

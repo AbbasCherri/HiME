@@ -126,3 +126,36 @@ used pooled central fits and is unaffected.
   the smallest value tried; the trial spread (0.14-0.33) shows HiME-2 is sensitive to the local step size.
 - The UAV path-loss choice is re-examined by the preregistered sensitivity runs (117 and 126 dB) rather than by
   re-running the superseded sweep.
+
+## Deviation after the freeze: non-finite baseline runs (30 Nov 2026, tag `freeze-v1.1`)
+The first pass of the post-freeze grid at `freeze-v1` found two problems, both in baseline code paths:
+- **Silent NaN.** A client with labelled rows only in calibration has data weight 0. The equal-weight samplers
+  (B5 HiCS-FL, B6 Sun et al.) divided the edge weight by it and multiplied back, 0 x inf = NaN; the data-weighted
+  ones (B4 Fed-CBS, B9 Khelf) did the same when every selected client of an edge had weight 0. The run then
+  wrote an AUPRC computed from NaN scores. 29 of 4,347 saved runs (B4, B6, B9 in confirmation 100/3018 and every
+  sensitivity grid there, 200/3001, 200/3002, 200/3004, replication 200/4002) carried NaN in their round history.
+- **Crash.** In the same worlds HiCS-FL picked a cluster holding only such clients and drew with
+  probabilities 0/0 (`ValueError: Probabilities contain NaN`).
+
+Fix (`hime/engine.py`, `hime/baselines.py`): a zero-weight client keeps its 1/|S| share under an equal-weight
+rule and gets none under a data-weighted rule; HiCS-FL draws uniformly inside a zero-mass cluster. Both branches
+run only where the old code produced NaN or crashed; every other operation, and its order, is unchanged, so
+every finite run is bit-identical (checked by re-running finite worlds at `freeze-v1.1`, see below).
+The orchestrator now counts a run only if its metrics and round history are finite, renames non-finite runs to
+`*.superseded` (kept for audit) and resolved error files to `*.error.resolved.txt`, and reruns them.
+HiME-2 and its ablations never hit this path (no NaN in any of their runs); the method, settings and
+preregistered analysis are unchanged. `freeze-v1` stays where it was; `freeze-v1.1` adds only this fix, the
+items below, and the TestVault accepting either tag.
+
+Also added after the freeze, exploratory and not used for claims:
+- `rounds_to_target` in the main table: first evaluated round at which an arm's summed distance to the central
+  optimum reaches HiME-2's final distance in the same world (censored runs excluded from the mean,
+  `target_reached` gives the share). Not defined for the joint-model arms B10-B12.
+- A UAV placement and coverage map (`placement_N100_seed1000.png`, development world, validation rows only).
+- `scripts/theory_real.py`: the Gate B checks that apply to real data (log in the test runner).
+
+## Out of memory at N = 200 (30 Nov 2026)
+With 4 workers the N = 200 worlds exceeded the 20 GB WSL memory (kernel log: python killed at 13.2 GB resident),
+which broke the process pool: only 6 confirmation and 7 replication N = 200 worlds were written, the rest left
+no file. The orchestrator now reports this through the manifest; N = 200 is run with one worker
+(`--Ns 200 --workers 1`, logs in `runs/logs/`).

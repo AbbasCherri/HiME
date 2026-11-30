@@ -11,7 +11,7 @@ This package lets someone outside the project rebuild the main table from scratc
 ```
 git clone https://github.com/AbbasCherri/HiME.git ~/HiME && cd ~/HiME
 bash scripts/setup_wsl.sh
-git checkout freeze-v1
+git checkout freeze-v1.1                         # freeze-v1 plus the logged non-finite fix
 bash scripts/run_tests.sh                        # every test layer must pass
 uv run python scripts/embed_v0.py --encoders dinov3_vitb16
 uv run python scripts/audit_imagery.py           # imagery flags used by the image expert
@@ -21,4 +21,5 @@ bash scripts/study_all.sh 4                      # confirmation, replication, se
 ## What to compare
 - **Tables:** `runs/paper/tables/main.md` against the published main table. Each test AUPRC should agree within its 95% CI. GPU float arithmetic can move the last digits; nothing else may differ.
 - **Completeness:** every `runs/grid/*/manifest.json` should show 100%.
-- **Provenance:** every run JSON should name the `freeze-v1` commit.
+- **Provenance:** every run JSON should name the `freeze-v1` or `freeze-v1.1` commit; the two give identical
+  results wherever `freeze-v1` produced a finite run (docs/STATUS.md).
