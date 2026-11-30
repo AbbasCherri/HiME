@@ -44,9 +44,31 @@ SEEDS = a.seeds or (S["seeds"][a.role] if a.role in S["seeds"] else [1000, 1001,
 NS = a.Ns or S["Ns"]
 
 
+def valid(d, arm):
+    """A run counts only with finite metrics and round history; NaN is a failure, never a result."""
+    f, h = d / f"{arm}.json", d / f"{arm}.rounds.json"
+    if not (f.exists() and h.exists()):
+        return False
+    m = json.loads(f.read_text())["metrics"]
+    txt = h.read_text()
+    return "NaN" not in txt and "Infinity" not in txt and all(np.isfinite(m[k]) for k in ("auprc", "ece"))
+
+
+def retire(d, arm):
+    """Keep a non-finite run for the audit trail under a name no reader or manifest counts."""
+    for f in (d / f"{arm}.json", d / f"{arm}.rounds.json"):
+        if f.exists():
+            f.rename(f.with_name(f.name + ".superseded"))
+
+
+def finite(ev, out):
+    return np.isfinite(ev["auprc"]) and np.isfinite(ev["ece"]) and all(
+        np.all(np.isfinite(v)) for v in out["theta"].values())
+
+
 def job(N, seed):
     d = ROOT / str(N) / str(seed)
-    todo = [arm for arm in a.arms if not (d / f"{arm}.json").exists()]
+    todo = [arm for arm in a.arms if not valid(d, arm)]
     if not todo:
         return N, seed, [], []
     calib = json.loads(study.CALIB.read_text()) if study.CALIB.exists() else None
@@ -58,10 +80,16 @@ def job(N, seed):
         t0 = time.time()
         try:
             ev, out = run_arm(arm, pb, w, uav0, base, N)
+            if not finite(ev, out):
+                raise FloatingPointError(f"{arm}: non-finite model or metrics")
+            retire(d, arm)
             rec = dict(arm=arm, info=info, metrics=ev, bytes=out["bytes"], Tp=out["Tp"],
                        seconds=time.time() - t0, provenance=prov)
             (d / f"{arm}.rounds.json").write_text(json.dumps(out["history"], default=float))
             (d / f"{arm}.json").write_text(json.dumps(rec, indent=1, default=float))
+            err = d / f"{arm}.error.txt"
+            if err.exists():                                 # an earlier failure, now resolved
+                err.rename(d / f"{arm}.error.resolved.txt")
             done.append(arm)
         except Exception:                                    # recorded, never silently skipped
             (d / f"{arm}.error.txt").write_text(traceback.format_exc())
@@ -70,11 +98,14 @@ def job(N, seed):
 
 
 def manifest():
-    exp = [(N, s, arm) for N in NS for s in SEEDS for arm in a.arms]
-    have = [x for x in exp if (ROOT / str(x[0]) / str(x[1]) / f"{x[2]}.json").exists()]
+    """Always the role's whole preregistered grid (every arm, seed and N; sensitivity: the Ns given), so a
+    partial call (one N, a few arms) can never report a partial grid as complete."""
+    ns, seeds, arms = (NS if a.set else S["Ns"]), S["seeds"].get(a.role, SEEDS), list(ARMS)
+    exp = [(N, s, arm) for N in ns for s in seeds for arm in arms]
+    have = [x for x in exp if valid(ROOT / str(x[0]) / str(x[1]), x[2])]
     err = sorted(str(p.relative_to(ROOT)) for p in ROOT.rglob("*.error.txt"))
     m = dict(role=a.role, overrides=a.set, expected=len(exp), done=len(have),
-             percent=100.0 * len(have) / max(len(exp), 1), errors=err, Ns=NS, seeds=SEEDS, arms=a.arms)
+             percent=100.0 * len(have) / max(len(exp), 1), errors=err, Ns=ns, seeds=seeds, arms=arms)
     ROOT.mkdir(parents=True, exist_ok=True)
     (ROOT / "manifest.json").write_text(json.dumps(m, indent=1))
     return m
@@ -93,4 +124,5 @@ if __name__ == "__main__":
                 print(f"world failed: {e!r}", flush=True)
     m = manifest()
     print(f"manifest {a.role}{TAG}: {m['done']}/{m['expected']} ({m['percent']:.1f}%), errors {len(m['errors'])}", flush=True)
-    sys.exit(0 if m["done"] == m["expected"] else 1)
+    mine = all(valid(ROOT / str(N) / str(s), arm) for N in NS for s in SEEDS for arm in a.arms)
+    sys.exit(0 if mine else 1)                               # this call's share of the grid is complete
