@@ -66,3 +66,14 @@ def test_P3_projected_gd_nonneg_and_central_kkt():
     ts = e.fit_central(X, y); g = e.grad(ts, X, y)
     free = ~e.nonneg | (ts > 1e-8)
     assert np.abs(g[free]).max() < 1e-6 and (g[~free] >= -1e-6).all()
+
+
+def test_empty_client_gives_finite_ridge_only_gradient():
+    import numpy as np
+    from hime.experts import LinearExpert
+    e = LinearExpert(4, -3.0, lam=0.1)
+    th = np.array([0.5, 1.0, -2.0, 0.3])
+    X, y = np.zeros((0, 4)), np.zeros(0)
+    g = e.grad(th, X, y)
+    assert np.all(np.isfinite(g)) and np.allclose(g, np.r_[0.0, 0.1 * th[1:]])
+    assert np.isfinite(e.loss(th, X, y)) and np.all(np.isfinite(e.local_steps(th, X, y, 5, 0.5)))
