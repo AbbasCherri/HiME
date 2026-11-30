@@ -40,16 +40,17 @@ def seed_role(seed: int) -> str:
 
 
 class TestVault:
-    """Hands out test rows only for test-role seeds, on a clean tree tagged freeze-v1."""
+    """Hands out test rows only for test-role seeds, on a clean tree tagged freeze-v1 or freeze-v1.1.
+    freeze-v1.1 is freeze-v1 plus the logged non-finite fix (docs/STATUS.md); nothing else changed."""
     __test__ = False
 
-    def __init__(self, test_index, tag="freeze-v1"):
-        self._idx, self.tag = test_index, tag
+    def __init__(self, test_index, tag=("freeze-v1", "freeze-v1.1")):
+        self._idx, self.tag = test_index, (tag,) if isinstance(tag, str) else tuple(tag)
 
     def frozen(self) -> bool:
         tags = subprocess.run(["git", "tag", "--points-at", "HEAD"], capture_output=True, text=True).stdout.split()
         dirty = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
-        return self.tag in tags and not dirty
+        return any(t in tags for t in self.tag) and not dirty
 
     def rows(self, seed: int):
         if seed_role(seed) not in TEST_ROLES:
