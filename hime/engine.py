@@ -10,7 +10,7 @@ from .metrics import average_precision
 from .participation import allocate, ema_floor, importance, inclusion_probs, sampford
 from .rng import stream
 from .schedule import placement_period
-from .uav import best_altitude, place
+from .uav import best_altitude, place, radius
 
 
 @dataclass
@@ -34,7 +34,8 @@ class Config:
     sampler: str = "sampford"        # sampford | v1 | uniform | delta (B1) | kvib (B2)
     placement: str = "hime"          # hime | static
     use_alpha: bool = True
-    avail_weight: str = "ema"        # ema (HiME alpha_hat) | fedau (B3 participation-interval weights)
+    avail_weight: str = "ema"        # ema (HiME alpha_hat) | fedau (B3) | oracle (B8: true alpha known)
+    altitude: float | None = None    # fixed UAV altitude (B9: 100 m); None = best altitude
     use_chi: bool = True
     seed: int = 0
     eval_every: int = 10
@@ -69,7 +70,10 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
     omega = n_i / n_i.sum()
     alpha_hat, chi = np.full(N, 0.5), np.ones(N)
     a_pred = np.sqrt(len(names)) * omega
-    h, rad = best_altitude(cfg.hmin, cfg.hmax, L=cfg.L, env=cfg.env)
+    if cfg.altitude is None:
+        h, rad = best_altitude(cfg.hmin, cfg.hmax, L=cfg.L, env=cfg.env)
+    else:
+        h, rad = cfg.altitude, radius(cfg.altitude, L=cfg.L, env=cfg.env)
     C = cfg.C or math.ceil(1.5 * cfg.M / K)
     Pm = {m: E[m].nbytes for m in names}
     theta = {m: np.zeros(E[m].dim) for m in names}
@@ -110,6 +114,8 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
         if cfg.use_alpha:
             alpha_hat[reach] = ema_floor(alpha_hat[reach], resp[reach].astype(float), 0.1, 0.2)
         ah = alpha_hat if cfg.use_alpha else np.ones(N)
+        if cfg.avail_weight == "oracle":                      # B8: success probability known
+            ah = pb["alpha"]
         if fau is not None:                                   # FedAU: 1/omega replaces alpha_hat
             ah = 1.0 / (fau.step(prev_resp) if prev_resp is not None else fau.w)
             prev_resp = resp.copy()
@@ -124,7 +130,7 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
         eU = edge[U]
         A = np.bincount(eU, weights=a, minlength=K + 1)
         size = np.bincount(eU, minlength=K + 1)
-        s = allocate(A, np.minimum(C, size), cfg.M)
+        s = size.copy() if getattr(samp, "full", False) else allocate(A, np.minimum(C, size), cfg.M)
         for j in range(K + 1):
             mem = U[eU == j]
             if not s[j]:
