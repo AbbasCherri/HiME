@@ -216,3 +216,33 @@ def test_B8_B9_run_in_engine(small):
         ev = evaluate(pb, out["theta"])
         print(f"engine with {kw['sampler']}: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
         assert ev["auprc"] > 2 * ev["prevalence"]
+
+
+def test_B10_B11_B12_multimodal(small):
+    from hime.metrics import average_precision
+    from hime.multimodal import fedloge_realign, joint_problem, prototypes
+    w, pb, uav = small
+    j = joint_problem(pb)
+    assert j["X"]["J"].shape[1] == pb["X"]["S"].shape[1] + pb["X"]["I"].shape[1] - 1
+    assert j["experts"]["J"].nonneg.sum() == pb["experts"]["S"].nonneg.sum()
+    # B11: federated prototypes equal pooled class means; masked rows filled as Algorithm 1 prescribes
+    rng = np.random.default_rng(11)
+    miss = rng.random(len(pb["y"])) < 0.3
+    j11 = joint_problem(pb, missing_I=miss)
+    y, BI = pb["y"], pb["X"]["I"][:, 1:]
+    train = np.concatenate(pb["client_rows"])
+    ok = np.zeros(len(y), bool); ok[train] = True; ok &= ~miss
+    P = prototypes(BI, y, [r[ok[r]] for r in pb["client_rows"]])
+    assert np.allclose(P[1], BI[ok & (y == 1)].mean(0))
+    r1 = train[miss[train] & (y[train] == 1)]
+    assert np.allclose(j11["X"]["J"][r1, pb["X"]["S"].shape[1]:], P[1])
+    # B12: realignment equalises class-vector norms and leaves the ranking (AUPRC) unchanged
+    th = rng.normal(size=j["X"]["J"].shape[1])
+    g0, g1 = j["X"]["J"] @ th, j["X"]["J"] @ fedloge_realign(th)
+    rt = pb["test_rows"]
+    assert np.isclose(average_precision(y[rt], g0[rt]), average_precision(y[rt], g1[rt]))
+    for name, prob in (("B10", j), ("B11", j11)):
+        out = run(prob, Config(T=40, M=10, seed=1004, sampler="uniform_b", kappa=(1,), use_alpha=False), uav)
+        ev = evaluate(prob, out["theta"])
+        print(f"engine with {name} joint model: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
+        assert ev["auprc"] > 2 * ev["prevalence"]
