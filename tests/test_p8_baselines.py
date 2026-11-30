@@ -185,3 +185,34 @@ def test_B7_mtgc_client_correction_removes_drift(small):
         d[cc] = sum(np.linalg.norm(out["theta"][m] - ts[m]) for m in ts)
     print(f"MTGC distance to central optimum with/without client correction: {d[True]:.4f} / {d[False]:.4f}")
     assert d[True] < d[False]
+
+
+def test_B8_success_probability_weighting_is_unbiased():
+    """Eq. (14): dividing each received update by its success probability makes the UAV aggregate unbiased."""
+    rng = np.random.default_rng(8)
+    P = rng.uniform(0.2, 0.95, 25); x = rng.normal(size=25)
+    est = np.array([((rng.random(25) < P) / P * x).sum() for _ in range(40000)])
+    se = est.std() / np.sqrt(len(est))
+    assert abs(est.mean() - x.sum()) < 4 * se
+    print(f"B8 success-probability weighting: mean {est.mean():.3f} vs total {x.sum():.3f} (se {se:.3f})")
+
+
+def test_B9_selects_most_data_and_fixed_altitude():
+    from hime.baselines import DataTop
+    from hime.uav import best_altitude, radius
+    pb = {"client_rows": [np.arange(n) for n in (5, 50, 20, 80, 10)]}
+    S, _ = DataTop(5, 10, pb).draw(np.arange(5), 2, None)
+    assert set(S) == {1, 3}
+    h, r = best_altitude(10, 150, L=123.0)
+    assert radius(100.0, L=123.0) <= r + 1e-9                # fixed 100 m never beats the best altitude
+    print(f"B9 radius at 100 m {radius(100.0, L=123.0):.0f} m vs best altitude {h:.0f} m: {r:.0f} m")
+
+
+def test_B8_B9_run_in_engine(small):
+    w, pb, uav = small
+    for kw in (dict(sampler="full", avail_weight="oracle", placement="static", M=30, C=30),
+               dict(sampler="datatop", use_alpha=False, placement="static", altitude=100.0, M=10)):
+        out = run(pb, Config(T=40, seed=1004, **kw), uav)
+        ev = evaluate(pb, out["theta"])
+        print(f"engine with {kw['sampler']}: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
+        assert ev["auprc"] > 2 * ev["prevalence"]
