@@ -6,7 +6,7 @@ import numpy as np
 
 from .baselines import SAMPLERS, FedAU
 from .fusion import fit_stacker, stacker_logit
-from .metrics import average_precision
+from .metrics import average_precision, ece
 from .participation import allocate, ema_floor, importance, inclusion_probs, sampford
 from .rng import stream
 from .schedule import placement_period
@@ -206,12 +206,21 @@ def evaluate(pb, theta, rows_cal=None, rows_test=None):
     rt = pb["test_rows"] if rows_test is None else rows_test
     g = {m: E[m].logit(theta[m], X[m]) for m in E}
     if set(E) == {"J"}:                                       # joint-model baselines (B10-B12): no stacker
-        return dict(auprc=average_precision(y[rt], g["J"][rt]), prevalence=float(y[rt].mean()))
-    p = fit_stacker(g["S"][rc], g["I"][rc], y[rc], lp)
-    z = stacker_logit(p, g["S"][rt], g["I"][rt], lp)
-    return dict(stacker=p.tolist(), auprc=average_precision(y[rt], z),
-                auprc_S=average_precision(y[rt], g["S"][rt]), auprc_I=average_precision(y[rt], g["I"][rt]),
-                prevalence=float(y[rt].mean()))
+        z, out = g["J"][rt] + lp, {}
+    else:
+        p = fit_stacker(g["S"][rc], g["I"][rc], y[rc], lp)
+        z = stacker_logit(p, g["S"][rt], g["I"][rt], lp)
+        out = dict(stacker=p.tolist(), auprc_S=average_precision(y[rt], g["S"][rt]),
+                   auprc_I=average_precision(y[rt], g["I"][rt]))
+    yt = y[rt]
+    out.update(auprc=average_precision(yt, z), ece=ece(yt, 1 / (1 + np.exp(-z))), prevalence=float(yt.mean()))
+    fl = pb.get("flag")
+    if fl is not None:                                        # imagery-audit split of the evaluation rows
+        for k, sel in (("flagged", fl[rt] > 0), ("unflagged", fl[rt] == 0)):
+            if 0 < yt[sel].sum() < sel.sum():
+                out[f"auprc_{k}"] = average_precision(yt[sel], z[sel])
+                out[f"prevalence_{k}"] = float(yt[sel].mean())
+    return out
 
 
 def central(pb):

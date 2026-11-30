@@ -26,4 +26,5 @@ def prepare(w, r=None, lam=1e-4, bins=1000, monotone=6):
     experts = {"S": LinearExpert(XS.shape[1], lp, lam, nonneg), "I": LinearExpert(XI.shape[1], lp, lam)}
     return dict(experts=experts, X={"S": XS, "I": XI}, y=w["y"], client_rows=rows,
                 calib_rows=np.flatnonzero(w["calib"] & (w["client"] >= 0)), test_rows=np.flatnonzero(w["test"]),
-                client_xy=w["client_xy"], direct=w["direct"], alpha=w["alpha"], logit_pi=lp, knots=knots)
+                client_xy=w["client_xy"], direct=w["direct"], alpha=w["alpha"], logit_pi=lp, knots=knots,
+                flag=w.get("flag"))
