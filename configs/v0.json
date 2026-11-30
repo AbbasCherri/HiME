@@ -1,0 +1,10 @@
+{
+ "_source": "scripts/select_v0.py on WSL, 30 Nov 2026, seeds 1000-1004, paired-SE 1-SE rule, image flag feature included",
+ "picks": {
+  "0": {"cell": "v0:dinov3_vitb16:cls+mean:d8:0", "r": 32, "lam": 0.01, "val_auprc": 0.266},
+  "1": {"cell": "v0:dinov3_vitb16:cls+mean:d8:0", "r": 32, "lam": 0.01, "val_auprc": 0.433},
+  "2": {"cell": "v0:dinov3_vitb16:cls+mean:d8:0", "r": 32, "lam": 0.1, "val_auprc": 0.441},
+  "3": {"cell": "v0:dinov3_vitb16:cls+mean:d8:0", "r": 128, "lam": 0.1, "val_auprc": 0.400},
+  "4": {"cell": "v0:dinov3_vitb16:cls+mean:d8:1", "r": 64, "lam": 0.1, "val_auprc": 0.291}
+ }
+}
