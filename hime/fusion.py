@@ -34,7 +34,7 @@ def fit_stacker(gS, gI, y, logit_pi, gamma=None, interaction=True, p_init=None):
     p_init = np.array([0.0, 1.0, 1.0, 0.0])[:k] if p_init is None else p_init
     bounds = [(None, None), (0, None), (0, None), (None, None)][:k]
     r = minimize(stacker_objective, p_init, args=(gS, gI, y, logit_pi, gamma, interaction), jac=True,
-                 method="L-BFGS-B", bounds=bounds, options=dict(pgtol=1e-10, ftol=1e-15, maxiter=10000))
+                 method="L-BFGS-B", bounds=bounds, options=dict(gtol=1e-10, ftol=1e-15, maxiter=10000))
     lower = np.array([-np.inf if b[0] is None else b[0] for b in bounds])
     return _newton_polish(r.x, gS, gI, y, logit_pi, gamma, interaction, lower)
 
