@@ -154,17 +154,24 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                     for i in part:
                         if not zok[m][i]:
                             zc[m][i] = gbar - gr[i]; zok[m][i] = True
-                if samp is not None and samp.equal and len(S):           # unweighted mean of the selected
-                    hw = W[m][j] / (len(S) * wt[k, mem[S]])
-                elif samp is not None and samp.biased and len(S):        # data-size-weighted average
-                    hw = np.full(len(S), W[m][j] / wt[k, mem[S]].sum())
+                with np.errstate(divide="ignore"):                   # zero-weight clients handled below
+                    if samp is not None and samp.equal and len(S):       # unweighted mean of the selected
+                        hw = W[m][j] / (len(S) * wt[k, mem[S]])
+                    elif samp is not None and samp.biased and len(S):    # data-size-weighted average
+                        hw = np.full(len(S), W[m][j] / wt[k, mem[S]].sum())
                 for li, c in zip(S, hw):
                     i = mem[li]
                     if i not in cache:
                         lr = eta_l * (samp.lr_scale(i) if hasattr(samp, "lr_scale") else 1.0)
                         cache[i] = E[m].local_steps(base, Xc[m][i], yc[i], cfg.tau, lr,
                                                     None if zc is None else zc[m][i]) - base
-                    acc += wt[k, i] * c / ah[i] * cache[i]
+                    # A client without training rows has wt = 0. Equal-weight samplers still give it its
+                    # 1/|S| share (wt cancels); weighted rules give it none. wt * c was 0 * inf = NaN here.
+                    if wt[k, i] > 0:
+                        coef = wt[k, i] * c
+                    else:
+                        coef = W[m][j] / len(S) if samp is not None and samp.equal else 0.0
+                    acc += coef / ah[i] * cache[i]
                 for i, v in cache.items():
                     upd.setdefault(i, []).append(v)
                 th_e[m][j] = E[m].project(base + cfg.eta_e * (acc / W[m][j] + yv[m][j]))
