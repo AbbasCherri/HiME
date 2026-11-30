@@ -30,6 +30,8 @@ def setup(N, seed, S, calib=None):
     w = D.world(N, seed, eval_role=eval_role(seed), encoder=S["cell"], emb_root=S["emb_root"])
     pb = prepare(w, r=S["r"] or None, lam=S["lam_S"])
     pb["experts"]["I"].lam = S["lam_I"]
+    if S.get("alpha_mult", 1.0) != 1.0:                       # availability sensitivity
+        pb["alpha"] = np.clip(pb["alpha"] * S["alpha_mult"], 0.01, 1.0)
     h, rad = best_altitude(L=S["L"])
     nd = ~pb["direct"]
     cal = (calib or {}).get(str(N))
