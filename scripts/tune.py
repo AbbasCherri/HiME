@@ -1,6 +1,7 @@
 """Phase 9: the 12 HiME-2 tuning trials on the tuning seeds (validation rows only), N from the study.
 Trials: local step eta_l0 in {0.5, 1, 2} x local steps tau in {3, 5} x mixing eps in {0.05, 0.1}.
-Baselines keep their published hyperparameters. Writes configs/tuned.json (best = highest mean AUPRC).
+Baselines keep their published hyperparameters. Writes runs/tuned.json (best = highest mean AUPRC) and
+prints it; committing it as configs/tuned.json makes study.setup use it.
 Usage: uv run python scripts/tune.py [--N 100] [--workers 4]"""
 import argparse
 import itertools
@@ -37,4 +38,7 @@ if __name__ == "__main__":
     for tr, m, sd in zip(TRIALS, mean, res.std(0, ddof=1)):
         print(f"tuning trial {tr}: val AUPRC {m:.4f} ± {sd / np.sqrt(len(res)):.4f}", flush=True)
     print(f"tuning best: {TRIALS[k]} val AUPRC {mean[k]:.4f}", flush=True)
-    study.TUNED.write_text(json.dumps(dict(best=TRIALS[k], trials=TRIALS, auprc=res.tolist(), N=a.N), indent=1))
+    from pathlib import Path
+    Path("runs").mkdir(exist_ok=True)
+    Path("runs/tuned.json").write_text(json.dumps(dict(best=TRIALS[k], trials=TRIALS, auprc=res.tolist(), N=a.N), indent=1))
+    print("tuned json:", json.dumps(dict(best=TRIALS[k], N=a.N, mean_auprc=[round(float(m), 5) for m in mean])))
