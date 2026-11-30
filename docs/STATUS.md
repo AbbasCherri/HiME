@@ -118,3 +118,11 @@ Some clients hold labelled rows only in calibration. Their gradient was 0/0 = Na
 HiME-2 probe and sampling. `LinearExpert` now gives such clients the ridge term only. Engine numbers recorded
 before this fix (first real-data run, UAV sweep, first tuning pass) are superseded by reruns; V0 selection
 used pooled central fits and is unaffected.
+
+## Calibration and tuning (30 Nov 2026)
+- K/M/C per N (median over tuning seeds, 123 dB): N=50 K=22 M=9 C=1; N=100 K=26 M=17 C=1; N=200 K=28 M=34 C=2
+  (`configs/calibration.json`).
+- 12 tuning trials (`configs/tuned.json`): best eta_l0 = 0.5, tau = 5, eps = 0.05 at val AUPRC 0.334. eta_l0 = 0.5 is
+  the smallest value tried; the trial spread (0.14-0.33) shows HiME-2 is sensitive to the local step size.
+- The UAV path-loss choice is re-examined by the preregistered sensitivity runs (117 and 126 dB) rather than by
+  re-running the superseded sweep.
