@@ -166,3 +166,22 @@ def test_B6_run_in_engine(small):
     ev = evaluate(pb, out["theta"])
     print(f"engine with corrdebias: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
     assert ev["auprc"] > 2 * ev["prevalence"]
+
+
+def test_B7_mtgc_client_correction_removes_drift(small):
+    """MTGC (Section 3): with full participation and many local steps, the client-group correction moves
+    the fixed point to the global optimum; without it local drift remains."""
+    from hime.engine import central
+    from hime.experts import LinearExpert
+    w, pb, uav = small
+    N = len(pb["client_rows"])
+    pc = dict(pb); pc["direct"] = np.ones(N, bool); pc["alpha"] = np.ones(N)
+    pc["experts"] = {m: LinearExpert(e.dim, e.lp, e.lam) for m, e in pb["experts"].items()}
+    ts = central(pc)
+    d = {}
+    for cc in (True, False):
+        out = run(pc, Config(T=60, M=N, C=N, tau=20, seed=1005, sampler="uniform_b", placement="static",
+                             use_chi=False, use_alpha=False, client_corr=cc), uav, theta_star=ts)
+        d[cc] = sum(np.linalg.norm(out["theta"][m] - ts[m]) for m in ts)
+    print(f"MTGC distance to central optimum with/without client correction: {d[True]:.4f} / {d[False]:.4f}")
+    assert d[True] < d[False]
