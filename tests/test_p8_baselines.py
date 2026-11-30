@@ -1,0 +1,66 @@
+"""Phase 8 baselines: defining properties and the published toy results they must reproduce."""
+import numpy as np
+
+from hime.baselines import Delta, KVib
+from hime.engine import Config, evaluate, run
+from hime.participation import inclusion_probs
+
+
+def _mc_total(sampler, mem, s, x, reps=40000, seed=0):
+    rng = np.random.default_rng(seed)
+    tot = np.empty(reps)
+    for r in range(reps):
+        d, w = sampler.draw(mem, s, rng)
+        tot[r] = (w * x[d]).sum()
+    return tot.mean(), tot.std() / np.sqrt(reps)
+
+
+def test_B1_delta_estimator_unbiased_and_mass_kept():
+    rng = np.random.default_rng(1)
+    smp = Delta(20, 50); smp.z = rng.uniform(0.2, 3.0, 20)
+    mem, x = np.arange(3, 15), rng.normal(size=20)
+    est, se = _mc_total(smp, mem, 4, x)
+    assert abs(est - x[mem].sum()) < 4 * se, (est, x[mem].sum(), se)
+    before = smp.z.sum()
+    smp.update(np.array([3, 5, 9]), [rng.normal(size=6) for _ in range(3)], [0.1] * 3)
+    assert np.isclose(smp.z.sum(), before)                     # eq (16): unsampled mass unchanged
+
+
+def test_B1_delta_reproduces_toy_example():
+    """Appendix B.1: grads (2,2), (4,1), (6,-3); DELTA picks clients 1 and 3 (largest diversity)."""
+    smp = Delta(3, 10)
+    smp.update(np.arange(3), [np.array([2.0, 2]), np.array([4.0, 1]), np.array([6.0, -3])], [1 / 3] * 3)
+    assert set(np.argsort(-smp.z)[:2]) == {0, 2}
+    print("DELTA toy example: scores", smp.z.round(3), "-> picks clients 1 and 3 as in the paper")
+
+
+def test_B2_kvib_reproduces_example_3_2_and_lemma_2_1():
+    """Example 3.2: weights [1,3,6], K=2 -> ISP optimum p* = [0.25, 0.75, 1]; Lemma 2.1: ISP <= RSP."""
+    a = np.array([1.0, 3, 6])
+    p = inclusion_probs(a, 2, eps=0.0)
+    assert np.allclose(p, [0.25, 0.75, 1.0])
+    isp = ((1 - p) * a ** 2 / p).sum()
+    q = 2 * a / a.sum()
+    rsp = (3 - 2) / (3 - 1) * (a ** 2 / q).sum()
+    assert isp <= rsp
+    print(f"K-Vib example 3.2: p* {p} (paper [0.25, 0.75, 1]); ISP variance {isp:.3f} <= RSP {rsp:.3f}")
+
+
+def test_B2_kvib_unbiased_expected_size_and_floor():
+    rng = np.random.default_rng(2)
+    smp = KVib(30, 100); smp.update(np.arange(30), [rng.normal(size=4) * rng.uniform(0.1, 5) for _ in range(30)], [0.5] * 30)
+    mem, x, s = np.arange(30), rng.normal(size=30), 6
+    est, se = _mc_total(smp, mem, s, x)
+    assert abs(est - x.sum()) < 4 * se
+    theta = min(1.0, (30 / (100 * s)) ** (1 / 3))
+    pi = inclusion_probs(np.sqrt(smp.w + smp.G ** 2 * 30 / (s * theta)), s, theta)
+    assert np.isclose(pi.sum(), s) and pi.max() <= 1 + 1e-12 and pi.min() >= theta * s / 30 - 1e-12
+
+
+def test_B1_B2_run_in_engine(small):
+    w, pb, uav = small
+    for sm in ("delta", "kvib"):
+        out = run(pb, Config(T=40, M=10, seed=1004, sampler=sm), uav)
+        ev = evaluate(pb, out["theta"])
+        print(f"engine with {sm}: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
+        assert ev["auprc"] > 2 * ev["prevalence"]
