@@ -48,9 +48,11 @@ class LinearExpert:
         g[1:] += self.lam * th[1:]
         return g
 
-    def local_steps(self, th, X, y, tau, lr):
+    def local_steps(self, th, X, y, tau, lr, corr=None):
+        """tau projected GD steps; `corr` is an additive gradient correction (MTGC client-group term)."""
         for _ in range(tau):
-            th = self.project(th - lr * self.grad(th, X, y))
+            g = self.grad(th, X, y)
+            th = self.project(th - lr * (g if corr is None else g + corr))
         return th
 
     def fit_central(self, X, y, th0=None):
