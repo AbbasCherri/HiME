@@ -79,6 +79,7 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
     theta = {m: np.zeros(E[m].dim) for m in names}
     last = {m: theta[m].copy() for m in names}; H = {m: 0.0 for m in names}
     zc = {m: np.zeros((N, E[m].dim)) for m in names} if cfg.client_corr else None
+    zok = {m: np.zeros(N, bool) for m in names} if cfg.client_corr else None   # z_i set this global round
     uav = np.array(uav_xy0, float); edge = np.full(N, -1); moved = np.zeros(K, bool)
     B = dict(access_down=0, access_up=0, backhaul=0)
     samp = SAMPLERS[cfg.sampler](N, cfg.T, pb) if cfg.sampler in SAMPLERS else None   # baselines: no probe
@@ -146,6 +147,13 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                 base = th_e[m][j]
                 acc = np.zeros_like(base)
                 cache = {}
+                if zc is not None and len(S):                             # MTGC line 3 on the participants
+                    part = np.unique(mem[S])
+                    gr = {i: E[m].grad(base, Xc[m][i], yc[i]) for i in part}
+                    gbar = np.mean([gr[i] for i in part], 0)
+                    for i in part:
+                        if not zok[m][i]:
+                            zc[m][i] = gbar - gr[i]; zok[m][i] = True
                 if samp is not None and samp.equal and len(S):           # unweighted mean of the selected
                     hw = W[m][j] / (len(S) * wt[k, mem[S]])
                 elif samp is not None and samp.biased and len(S):        # data-size-weighted average
@@ -185,7 +193,7 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                     rec[f"wy_{m}"] = float(np.abs((W[m][:, None] * yv[m]).sum(0)).max())
                 theta[m] = new; th_e[m][:] = new; last[m] = new.copy(); H[m] = 0.0
                 if zc is not None:
-                    zc[m][:] = 0.0                            # re-initialised each global round (line 3)
+                    zok[m][:] = False                         # line 3 again in the next global round
                 rec[f"kact_{m}"] = int(act[1:].sum())
                 B["backhaul"] += Pm[m] * rec[f"kact_{m}"] * (3 if cfg.correction else 2)
         if theta_star is not None and t % cfg.eval_every == 0:

@@ -38,7 +38,9 @@ B6 Sun et al. (ICLR 2025), Algorithm 1: each selected client counts its particip
    (the paper treats it as an external, possibly correlated process).
 B7 MTGC (Fang et al., NeurIPS 2024), Algorithm 1: engine options `correction` (group-global y_j, already
    HiME's) plus `client_corr` (client-group z_i added to every local gradient, z_i += (x_i,H - x_j)/(H gamma)).
-   Under partial participation z_i starts at 0 each global round instead of line 3's all-client gradients.
+   Line 3 (z_i = group mean gradient - client gradient at the global model) is applied at a client's first
+   participation in each global round, with the group mean taken over that round's participants; under
+   full participation this is exactly MTGC.
 B8 Zhagypar et al. (IEEE TMLCN 2025), Algorithm 1, eqs (14)-(15): every device associated with a UAV
    transmits (`Full`), and its update is divided by its known success probability (engine option
    avail_weight="oracle": the true availability alpha); UAVs fixed, nearest-UAV association.
