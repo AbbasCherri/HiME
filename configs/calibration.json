@@ -1,0 +1,6 @@
+{
+ "_source": "scripts/calibrate.py on WSL, 30 Nov 2026: median K and M over tuning seeds 2000-2004 at 123 dB, C = ceil(1.5 M / K)",
+ "50": {"K": 22, "M": 9, "C": 1, "coverage0_mean": 0.54},
+ "100": {"K": 26, "M": 17, "C": 1, "coverage0_mean": 0.50},
+ "200": {"K": 28, "M": 34, "C": 2, "coverage0_mean": 0.54}
+}
