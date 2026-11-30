@@ -52,9 +52,10 @@ step p5_placement      $PYT tests/test_p5_uav.py
 step p6_participation  $PYT tests/test_p6_participation.py
 step p7_engine         $PYT tests/test_p7_engine.py
 step p8_baselines      $PYT tests/test_p8_baselines.py
+step p10_arms          $PYT tests/test_p10_arms.py
 step smoke             uv run python scripts/smoke.py
 step real_sanity       uv run python scripts/run_real.py --N 100 --seeds 1000 --T 100
-STEPS="p0_governance p1_realdata p2_oracle p3_experts gpu_fit p4_fusion p5_placement p6_participation p7_engine p8_baselines smoke real_sanity"
+STEPS="p0_governance p1_realdata p2_oracle p3_experts gpu_fit p4_fusion p5_placement p6_participation p7_engine p8_baselines p10_arms smoke real_sanity"
 if [ $GPU = 1 ]; then
   step embed_throughput uv run python scripts/embed_v0.py --limit 2000
   step imagery_audit    uv run python scripts/audit_imagery.py
