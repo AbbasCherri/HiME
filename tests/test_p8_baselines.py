@@ -248,3 +248,17 @@ def test_B10_B11_B12_multimodal(small):
         ev = evaluate(prob, out["theta"])
         print(f"engine with {name} joint model: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
         assert ev["auprc"] > 2 * ev["prevalence"]
+
+
+def test_zero_data_clients_keep_every_baseline_finite(small):
+    """Clients holding no training rows (wt = 0) once made equal-weight and data-weighted aggregation
+    0 * inf = NaN, and made HiCS-FL draw from a zero-mass cluster. Every sampler must stay finite."""
+    w, pb, uav = small
+    rows = [r if i % 3 == 0 else r[:0] for i, r in enumerate(pb["client_rows"])]
+    pz = dict(pb, client_rows=rows)
+    for sampler in ("hicsfl", "corrdebias", "fedcbs", "datatop", "uniform_b", "delta", "kvib"):
+        out = run(pz, Config(T=40, M=10, seed=1004, sampler=sampler, use_alpha=False), uav)
+        th = np.concatenate(list(out["theta"].values()))
+        ev = evaluate(pz, out["theta"])
+        assert np.all(np.isfinite(th)) and np.isfinite(ev["auprc"]), sampler
+        print(f"zero-data clients, {sampler}: AUPRC {ev['auprc']:.3f}")
