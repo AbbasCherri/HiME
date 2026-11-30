@@ -74,20 +74,19 @@ Set `HIME_DATA=/path/to/release` to enable the real-data tests.
 | Embedding throughput (A4500) | DINOv2 ViT-S 1,272 img/s; ViT-B 228 img/s; DINOv3 blocked by gated weights |
 | Imagery audit | Blocked: dated 2024 and 2022 chips absent on WSL |
 
-## V0 selection, all four encoders (26 Nov 2026, seeds 1000-1004, validation folds, GPU Newton fits)
-Supersedes the DINOv2-only run of 25 Nov (scipy fits).
+## V0 selection, final (30 Nov 2026, seeds 1000-1004, paired-SE rule, extended grids, image flag feature)
+Committed as `configs/v0.json`; each seed uses the pick made without its test fold.
 
-| Test fold | Chosen cell | r | lambda | val AUPRC (mean ± SE) |
+| Test fold | Chosen cell | r | lambda | val AUPRC |
 |---|---|---|---|---|
-| 0 | dinov3_vitb16 cls+mean d8 chip | 64 | 0.01 | 0.265 ± 0.053 |
-| 1 | dinov3_vitb16 cls+mean d8 chip | 64 | 0.01 | 0.433 ± 0.118 |
-| 2 | dinov3_vitb16 cls+mean d8 chip | 64 | 0.01 | 0.436 ± 0.117 |
-| 3 | dinov3_vitb16 cls+mean d8 chip | 64 | 0.01 | 0.392 ± 0.148 |
-| 4 | dinov3_vitb16 cls+mean d8 ctx | 64 | 0.01 | 0.291 ± 0.063 |
+| 0 | dinov3_vitb16 cls+mean d8 chip | 32 | 0.01 | 0.266 |
+| 1 | dinov3_vitb16 cls+mean d8 chip | 32 | 0.01 | 0.433 |
+| 2 | dinov3_vitb16 cls+mean d8 chip | 32 | 0.1 | 0.441 |
+| 3 | dinov3_vitb16 cls+mean d8 chip | 128 | 0.1 | 0.400 |
+| 4 | dinov3_vitb16 cls+mean d8 chip + context | 64 | 0.1 | 0.291 |
 
-- DINOv3 ViT-B wins every fold; best mean 0.366 against 0.345 for the best DINOv2 cell. The satellite ViT-L is best at 0.353, not first.
-- r = 64 and lambda = 0.01 are again at the edges of their grids.
-- GPU Newton fits agree with scipy to 1e-6 (gpu_fit test, CPU and CUDA).
+- With the paired SE the picks no longer sit at the smallest r; best mean over all folds is r = 128 (0.366).
+- lambda 0.1 now wins in three folds; lambda 1 never does, so the extended lambda grid brackets the optimum.
 
 ## Imagery audit (26 Nov 2026)
 43,551 buildings and 171 blocks flagged: their seamlessphoto chip is closer to nendophoto2022 than to their latest dated 2024 chip. Not yet acted on; `world(exclude_blocks=...)` exists for excluding them.
