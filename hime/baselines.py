@@ -36,6 +36,16 @@ B6 Sun et al. (ICLR 2025), Algorithm 1: each selected client counts its particip
    lambda_i = t_i / ((t+1) B) and scales its local step size by nu_i = 1 / (lambda_i N); the server takes
    the unweighted mean of the selected models. B is the per-round batch (M); selection is uniform here
    (the paper treats it as an external, possibly correlated process).
+B7 MTGC (Fang et al., NeurIPS 2024), Algorithm 1: engine options `correction` (group-global y_j, already
+   HiME's) plus `client_corr` (client-group z_i added to every local gradient, z_i += (x_i,H - x_j)/(H gamma)).
+   Under partial participation z_i starts at 0 each global round instead of line 3's all-client gradients.
+B8 Zhagypar et al. (IEEE TMLCN 2025), Algorithm 1, eqs (14)-(15): every device associated with a UAV
+   transmits (`Full`), and its update is divided by its known success probability (engine option
+   avail_weight="oracle": the true availability alpha); UAVs fixed, nearest-UAV association.
+B9 Khelf et al. (IEEE PIMRC 2023), Section IV: K-means UAV placement at fixed altitude 100 m (Table I),
+   then greedy user selection by lowest (compute + upload delay) / data. The simulation has no delay model,
+   so with equal per-client delay the rule picks the clients with the most data first (`DataTop`), followed
+   by plain data-size-weighted FedAvg.
 """
 import numpy as np
 
@@ -213,8 +223,39 @@ class CorrDebias:
         pass
 
 
+class Full:
+    """B8: every candidate participates; HT weight 1 (the engine gives it the whole edge as budget)."""
+    name = "full"
+    biased = equal = False
+    full = True
+
+    def __init__(self, N, T, pb=None):
+        pass
+
+    def draw(self, mem, s, rng, t=None):
+        return np.arange(len(mem)), np.ones(len(mem))
+
+    def update(self, ids, vecs, probs, lam=None):
+        pass
+
+
+class DataTop:
+    """B9: the s candidates with the most data (lowest delay per sample at equal delay), plain FedAvg."""
+    name = "datatop"
+    biased, equal = True, False
+
+    def __init__(self, N, T, pb):
+        self.q = np.array([len(r) for r in pb["client_rows"]], float)
+
+    def draw(self, mem, s, rng, t=None):
+        return np.argsort(-self.q[mem], kind="stable")[:s], np.ones(s)
+
+    def update(self, ids, vecs, probs, lam=None):
+        pass
+
+
 SAMPLERS = {"delta": Delta, "kvib": KVib, "uniform_b": Uniform, "fedcbs": FedCBS, "hicsfl": HiCS,
-            "corrdebias": CorrDebias}
+            "corrdebias": CorrDebias, "full": Full, "datatop": DataTop}
 
 
 class FedAU:
