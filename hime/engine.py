@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .baselines import SAMPLERS
 from .fusion import fit_stacker, stacker_logit
 from .metrics import average_precision
 from .participation import allocate, ema_floor, importance, inclusion_probs, sampford
@@ -29,7 +30,7 @@ class Config:
     hmin: float = 10.0
     hmax: float = 150.0
     dmax: float = 6000.0             # 20 m/s x 300 s
-    sampler: str = "sampford"        # sampford | v1 | uniform
+    sampler: str = "sampford"        # sampford | v1 | uniform | delta (B1) | kvib (B2)
     placement: str = "hime"          # hime | static
     use_alpha: bool = True
     use_chi: bool = True
@@ -73,6 +74,7 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
     last = {m: theta[m].copy() for m in names}; H = {m: 0.0 for m in names}
     uav = np.array(uav_xy0, float); edge = np.full(N, -1); moved = np.zeros(K, bool)
     B = dict(access_down=0, access_up=0, backhaul=0)
+    samp = SAMPLERS[cfg.sampler](N, cfg.T) if cfg.sampler in SAMPLERS else None   # baselines: no probe
     hist, placements = [], []
     for t in range(1, cfg.T + 1):
         if (t - 1) % Tp == 0:                                 # placement epoch
@@ -103,9 +105,12 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
             alpha_hat[reach] = ema_floor(alpha_hat[reach], resp[reach].astype(float), 0.1, 0.2)
         ah = alpha_hat if cfg.use_alpha else np.ones(N)
         U = np.flatnonzero(resp)
-        ghat = np.array([[np.linalg.norm(E[m].grad(th_e[m][edge[i]], Xc[m][i], yc[i])) for i in U] for m in names]).reshape(len(names), len(U))
-        a = importance(ghat, wt[:, U], ah[U]) if len(U) else np.zeros(0)
-        a_pred[U] = a
+        if samp is None:
+            ghat = np.array([[np.linalg.norm(E[m].grad(th_e[m][edge[i]], Xc[m][i], yc[i])) for i in U] for m in names]).reshape(len(names), len(U))
+            a = importance(ghat, wt[:, U], ah[U]) if len(U) else np.zeros(0)
+            a_pred[U] = a
+        else:
+            a = np.ones(len(U))                               # baselines: budget split by client count
         eta_l = cfg.eta_l0 * (1 + t / 10) ** -0.5
         eU = edge[U]
         A = np.bincount(eU, weights=a, minlength=K + 1)
@@ -113,7 +118,13 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
         s = allocate(A, np.minimum(C, size), cfg.M)
         for j in range(K + 1):
             mem = U[eU == j]
-            S, hw = _draw(cfg, a[eU == j], int(s[j]), r_sm) if s[j] else (np.array([], int), np.array([]))
+            if not s[j]:
+                S, hw = np.array([], int), np.array([])
+            elif samp is None:
+                S, hw = _draw(cfg, a[eU == j], int(s[j]), r_sm)
+            else:
+                S, hw = samp.draw(mem, int(s[j]), r_sm)
+            upd = {}
             for k, m in enumerate(names):
                 if W[m][j] <= 0:
                     continue
@@ -125,9 +136,16 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                     if i not in cache:
                         cache[i] = E[m].local_steps(base, Xc[m][i], yc[i], cfg.tau, eta_l) - base
                     acc += wt[k, i] * c / ah[i] * cache[i]
+                for i, v in cache.items():
+                    upd.setdefault(i, []).append(wt[k, i] * v)
                 th_e[m][j] = E[m].project(base + cfg.eta_e * (acc / W[m][j] + yv[m][j]))
+            if samp is not None and upd:
+                ids = list(upd)
+                pid = {mem[li]: 1.0 / c for li, c in zip(S, hw)}  # draw prob (with-replacement: s p_i)
+                samp.update(np.array(ids), [np.concatenate(upd[i]) for i in ids], [pid[i] for i in ids])
             B["access_up"] += len(set(mem[S].tolist())) * sum(Pm.values())
-        B["access_up"] += 4 * len(names) * len(U)
+        if samp is None:
+            B["access_up"] += 4 * len(names) * len(U)           # gradient-norm probe (HiME-2 only)
         B["access_down"] += sum(Pm.values()) * len(np.unique(edge[reach]))
         rec = dict(t=t, available=len(U), sampled=int(s.sum()), reachable=int(reach.sum()))
         for m in names:
