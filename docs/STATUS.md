@@ -22,16 +22,18 @@ Set `HIME_DATA=/path/to/release` to enable the real-data tests.
 | Phase | Status |
 |---|---|
 | 0 Scaffold, RNG, provenance | Written. Claim/ambiguity/source ledgers folded into this file |
-| 1 Data layer, imagery audit | Contracts Passed on WSL (24 Nov 2026). Imagery audit Blocked: comparison chips absent |
+| 1 Data layer, imagery audit | Contracts Passed on WSL. Imagery audit and its validation check run (26-30 Nov 2026); flagged chips kept with a feature |
 | 2 Oracle world | Written (`hime/oracle.py`) |
 | 3 Features, experts | Written |
 | 4 Fusion | Written. D7 missing-chip offset not attempted |
 | 5 Placement | Written, incl. exact MILP and H6 ratio dump to `runs/` |
 | 6 Participation | Written. O5 capped-case evidence printed by test |
 | 7 Engine, hierarchy, bytes | Written. Smoke script in `scripts/smoke.py` |
-| 8 Baselines B1-B12 | Waiting for PDFs listed in docs/PAPERS.md |
-| 9 V0 grid | DINOv2 grid built; 9.1 leave-fold-out selection run (DINOv3 pending licence). K/M/C calibration and tuning not yet written |
-| 10-12 | Blocked on baselines |
+| 8 Baselines B1-B12 | Implemented from docs/papers (`hime/baselines.py`, `hime/multimodal.py`, `hime/arms.py`); property and toy-result tests in `tests/test_p8_baselines.py`, pending their WSL run |
+| 9 V0 grid, calibration, tuning, freeze | Four-encoder grid built; selection with paired SE running. `scripts/calibrate.py`, `scripts/tune.py`, `docs/PREREGISTRATION.md`, `scripts/freeze.sh` written |
+| 10 Orchestration | `scripts/orchestrate.py` (resumable, manifest, provenance), every arm smoke-tested in `tests/test_p10_arms.py` |
+| 11 Confirmation, replication, sensitivity | `scripts/study_all.sh`; runs only at the freeze-v1 commit |
+| 12 Release | `scripts/make_paper.py` regenerates all tables and figures; `docs/REVIEWER.md` for Gate D |
 
 ## Assumptions made where the plan or design v1 was not available (AMBIGUITY_LOG)
 1. Design v1 Proposition 7 is not in hand. `schedule.kappas` minimises sum drift_m kappa_m^p subject to
