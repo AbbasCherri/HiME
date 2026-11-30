@@ -1,0 +1,13 @@
+{
+ "_source": "scripts/tune.py on WSL, 30 Nov 2026 (after the empty-client fix): 12 trials x tuning seeds 2000-2004, N = 100, validation rows",
+ "best": {"eta_l0": 0.5, "tau": 5, "eps": 0.05},
+ "N": 100,
+ "trials": [
+  {"eta_l0": 0.5, "tau": 3, "eps": 0.05, "auprc": 0.3244}, {"eta_l0": 0.5, "tau": 3, "eps": 0.1, "auprc": 0.2249},
+  {"eta_l0": 0.5, "tau": 5, "eps": 0.05, "auprc": 0.3338}, {"eta_l0": 0.5, "tau": 5, "eps": 0.1, "auprc": 0.2576},
+  {"eta_l0": 1.0, "tau": 3, "eps": 0.05, "auprc": 0.1707}, {"eta_l0": 1.0, "tau": 3, "eps": 0.1, "auprc": 0.1851},
+  {"eta_l0": 1.0, "tau": 5, "eps": 0.05, "auprc": 0.2595}, {"eta_l0": 1.0, "tau": 5, "eps": 0.1, "auprc": 0.2056},
+  {"eta_l0": 2.0, "tau": 3, "eps": 0.05, "auprc": 0.2186}, {"eta_l0": 2.0, "tau": 3, "eps": 0.1, "auprc": 0.1407},
+  {"eta_l0": 2.0, "tau": 5, "eps": 0.05, "auprc": 0.2283}, {"eta_l0": 2.0, "tau": 5, "eps": 0.1, "auprc": 0.1849}
+ ]
+}
