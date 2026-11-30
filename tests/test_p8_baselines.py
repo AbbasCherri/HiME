@@ -141,3 +141,28 @@ def test_B5_run_in_engine(small):
     ev = evaluate(pb, out["theta"])
     print(f"engine with hicsfl: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
     assert ev["auprc"] > 2 * ev["prevalence"]
+
+
+def test_B6_corrdebias_equalises_effective_weight():
+    """Algorithm 1: participation frequency x step scale nu_i = B/N for every client, however skewed."""
+    from hime.baselines import CorrDebias
+    rng = np.random.default_rng(6)
+    N, B = 20, 4
+    c = CorrDebias(N, 500, None, B=B)
+    reach = np.linspace(0.2, 1.0, N)                         # skewed, unknown participation process
+    for t in range(1, 2001):
+        mem = np.flatnonzero(rng.random(N) < reach)
+        if len(mem) >= B:
+            c.draw(mem, B, rng, t)
+    eff = np.array([c.cnt[i] / c.t * c.lr_scale(i) for i in range(N) if c.cnt[i]])
+    assert np.allclose(eff, B / N), eff
+    freq = c.cnt / c.t
+    print(f"CorrDebias: selection frequency ranges {freq.min():.3f}-{freq.max():.3f}, effective weight {eff.mean():.3f} = B/N")
+
+
+def test_B6_run_in_engine(small):
+    w, pb, uav = small
+    out = run(pb, Config(T=40, M=10, seed=1004, sampler="corrdebias", use_alpha=False), uav)
+    ev = evaluate(pb, out["theta"])
+    print(f"engine with corrdebias: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
+    assert ev["auprc"] > 2 * ev["prevalence"]
