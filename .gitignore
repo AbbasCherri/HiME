@@ -5,5 +5,4 @@ data/
 *.egg-info/
 .pytest_cache/
 docs/papers/*.pdf
-.claude/
 uv.lock
