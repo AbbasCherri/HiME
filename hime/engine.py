@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .baselines import SAMPLERS
+from .baselines import SAMPLERS, FedAU
 from .fusion import fit_stacker, stacker_logit
 from .metrics import average_precision
 from .participation import allocate, ema_floor, importance, inclusion_probs, sampford
@@ -33,6 +33,7 @@ class Config:
     sampler: str = "sampford"        # sampford | v1 | uniform | delta (B1) | kvib (B2)
     placement: str = "hime"          # hime | static
     use_alpha: bool = True
+    avail_weight: str = "ema"        # ema (HiME alpha_hat) | fedau (B3 participation-interval weights)
     use_chi: bool = True
     seed: int = 0
     eval_every: int = 10
@@ -74,7 +75,8 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
     last = {m: theta[m].copy() for m in names}; H = {m: 0.0 for m in names}
     uav = np.array(uav_xy0, float); edge = np.full(N, -1); moved = np.zeros(K, bool)
     B = dict(access_down=0, access_up=0, backhaul=0)
-    samp = SAMPLERS[cfg.sampler](N, cfg.T) if cfg.sampler in SAMPLERS else None   # baselines: no probe
+    samp = SAMPLERS[cfg.sampler](N, cfg.T, pb) if cfg.sampler in SAMPLERS else None   # baselines: no probe
+    fau, prev_resp = (FedAU(N), None) if cfg.avail_weight == "fedau" else (None, None)
     hist, placements = [], []
     for t in range(1, cfg.T + 1):
         if (t - 1) % Tp == 0:                                 # placement epoch
@@ -104,6 +106,9 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
         if cfg.use_alpha:
             alpha_hat[reach] = ema_floor(alpha_hat[reach], resp[reach].astype(float), 0.1, 0.2)
         ah = alpha_hat if cfg.use_alpha else np.ones(N)
+        if fau is not None:                                   # FedAU: 1/omega replaces alpha_hat
+            ah = 1.0 / (fau.step(prev_resp) if prev_resp is not None else fau.w)
+            prev_resp = resp.copy()
         U = np.flatnonzero(resp)
         if samp is None:
             ghat = np.array([[np.linalg.norm(E[m].grad(th_e[m][edge[i]], Xc[m][i], yc[i])) for i in U] for m in names]).reshape(len(names), len(U))
@@ -131,6 +136,8 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                 base = th_e[m][j]
                 acc = np.zeros_like(base)
                 cache = {}
+                if samp is not None and samp.biased and len(S):          # plain average of the selected
+                    hw = np.full(len(S), W[m][j] / wt[k, mem[S]].sum())
                 for li, c in zip(S, hw):
                     i = mem[li]
                     if i not in cache:
