@@ -64,3 +64,49 @@ def test_B1_B2_run_in_engine(small):
         ev = evaluate(pb, out["theta"])
         print(f"engine with {sm}: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
         assert ev["auprc"] > 2 * ev["prevalence"]
+
+
+def test_B3_fedau_weight_recovers_inverse_participation():
+    """Section 3: the average (cutoff) participation interval estimates 1/p_n; periodic -> exact period."""
+    from hime.baselines import FedAU
+    rng = np.random.default_rng(3)
+    p = np.array([0.5, 0.2, 0.1])
+    fa = FedAU(3)
+    part = rng.random((20000, 3)) < p
+    for t in range(1, 20000):
+        w = fa.step(part[t - 1])
+    assert np.allclose(w, 1 / p, rtol=0.05), w
+    fb = FedAU(1)
+    for t in range(1, 400):
+        v = fb.step(np.array([t % 4 == 1]))
+    assert abs(v[0] - 4) < 0.05
+    print("FedAU interval weights:", w.round(2), "target 1/p:", (1 / p).round(2))
+
+
+def test_B4_fedcbs_lowers_class_imbalance():
+    """Table 3: selected sets are more class-balanced (lower QCID) than uniformly sampled ones."""
+    from hime.baselines import FedCBS, Uniform
+    rng = np.random.default_rng(4)
+    N = 40
+    y = np.concatenate([(rng.random(50) < rng.beta(0.3, 3)).astype(float) for _ in range(N)])
+    pb = {"client_rows": [np.arange(50 * i, 50 * (i + 1)) for i in range(N)], "y": y}
+    cbs, uni = FedCBS(N, 100, pb), Uniform(N, 100, pb)
+    mem = np.arange(N)
+
+    def qcid(S):
+        share = y[np.concatenate([pb["client_rows"][i] for i in S])].mean()
+        return (share - 0.5) ** 2 + (0.5 - share) ** 2
+
+    qc = np.mean([qcid(mem[cbs.draw(mem, 5, rng)[0]]) for _ in range(300)])
+    qu = np.mean([qcid(mem[uni.draw(mem, 5, rng)[0]]) for _ in range(300)])
+    assert qc < qu, (qc, qu)
+    print(f"Fed-CBS mean QCID {qc:.4f} vs uniform {qu:.4f}")
+
+
+def test_B3_B4_run_in_engine(small):
+    w, pb, uav = small
+    for kw in (dict(sampler="uniform_b", avail_weight="fedau"), dict(sampler="fedcbs", use_alpha=False)):
+        out = run(pb, Config(T=40, M=10, seed=1004, **kw), uav)
+        ev = evaluate(pb, out["theta"])
+        print(f"engine with {kw}: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
+        assert ev["auprc"] > 2 * ev["prevalence"]

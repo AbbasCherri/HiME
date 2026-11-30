@@ -94,7 +94,7 @@ $(tail -n 20 "$LOG/$k.log")"
 done
 [ -n "$F" ] && printf "\nFailures:\n%s\n" "$F" >> "$LOG/summary.txt"
 echo >> "$LOG/summary.txt"; echo "Measurements:" >> "$LOG/summary.txt"
-grep -h "O5 evidence\|greedy/opt\|w_SI under\|toy example\|example 3.2\|engine with\|newton vs scipy\|distance to central\|^N=\|^L=\|fold 0:\|clients without\|calib share\|floored\|has_post\|images/s\|FAILED (\|Blocked\|flagged\|^test fold\|^  v0:\|^audit check" "$LOG"/*.log >> "$LOG/summary.txt" 2>/dev/null || true
+grep -h "O5 evidence\|greedy/opt\|w_SI under\|toy example\|example 3.2\|engine with\|FedAU interval\|Fed-CBS mean\|newton vs scipy\|distance to central\|^N=\|^L=\|fold 0:\|clients without\|calib share\|floored\|has_post\|images/s\|FAILED (\|Blocked\|flagged\|^test fold\|^  v0:\|^audit check" "$LOG"/*.log >> "$LOG/summary.txt" 2>/dev/null || true
 [ -f runs/smoke.json ] && cp runs/smoke.json "$LOG/"
 echo; sed -n "/^Failures:\|^Measurements:/,\$p" "$LOG/summary.txt"
 exit $FAIL
