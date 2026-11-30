@@ -76,6 +76,8 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
     uav = np.array(uav_xy0, float); edge = np.full(N, -1); moved = np.zeros(K, bool)
     B = dict(access_down=0, access_up=0, backhaul=0)
     samp = SAMPLERS[cfg.sampler](N, cfg.T, pb) if cfg.sampler in SAMPLERS else None   # baselines: no probe
+    if samp is not None and hasattr(samp, "B"):
+        samp.B = cfg.M
     fau, prev_resp = (FedAU(N), None) if cfg.avail_weight == "fedau" else (None, None)
     hist, placements = [], []
     for t in range(1, cfg.T + 1):
@@ -143,7 +145,8 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                 for li, c in zip(S, hw):
                     i = mem[li]
                     if i not in cache:
-                        cache[i] = E[m].local_steps(base, Xc[m][i], yc[i], cfg.tau, eta_l) - base
+                        lr = eta_l * (samp.lr_scale(i) if hasattr(samp, "lr_scale") else 1.0)
+                        cache[i] = E[m].local_steps(base, Xc[m][i], yc[i], cfg.tau, lr) - base
                     acc += wt[k, i] * c / ah[i] * cache[i]
                 for i, v in cache.items():
                     upd.setdefault(i, []).append(v)
