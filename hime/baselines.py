@@ -195,7 +195,8 @@ class HiCS:
             pc = np.exp(gamma * (hb - hb.max())); pc /= pc.sum()
             c = cl[rng.choice(len(cl), p=pc)]
             idx = np.flatnonzero((g == c) & left)
-            k = idx[rng.choice(len(idx), p=self.q[mem[idx]] / self.q[mem[idx]].sum())]
+            q = self.q[mem[idx]]                                    # data size; a cluster may hold none
+            k = idx[rng.choice(len(idx), p=q / q.sum())] if q.sum() > 0 else idx[rng.choice(len(idx))]
             S.append(k); left[k] = False
         return np.array(S, int), np.ones(s)
 
