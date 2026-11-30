@@ -1,0 +1,19 @@
+{
+ "_comment": "Study settings frozen by the preregistration. V0 fields come from runs/v0/selection.json; K/M/C from configs/calibration.json (scripts/calibrate.py).",
+ "cell": "v0:dinov3_vitb16:cls+mean:d8:0",
+ "r": 128,
+ "lam_I": 0.01,
+ "lam_S": 0.0001,
+ "emb_root": "runs/embeddings",
+ "L": 123.0,
+ "kmax": 30,
+ "m_frac": 0.5,
+ "bh_frac": 0.25,
+ "T": 100,
+ "Ns": [50, 100, 200],
+ "seeds": {"tuning": [2000, 2001, 2002, 2003, 2004],
+           "confirmation": [3000, 3001, 3002, 3003, 3004, 3005, 3006, 3007, 3008, 3009,
+                            3010, 3011, 3012, 3013, 3014, 3015, 3016, 3017, 3018, 3019],
+           "replication": [4000, 4001, 4002, 4003, 4004, 4005, 4006, 4007, 4008, 4009,
+                           4010, 4011, 4012, 4013, 4014, 4015, 4016, 4017, 4018, 4019]}
+}
