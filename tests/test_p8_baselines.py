@@ -110,3 +110,34 @@ def test_B3_B4_run_in_engine(small):
         ev = evaluate(pb, out["theta"])
         print(f"engine with {kw}: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
         assert ev["auprc"] > 2 * ev["prevalence"]
+
+
+def test_B5_hicsfl_entropy_ranks_balance_and_prefers_balanced():
+    """Theorem 3.3: balanced clients get higher estimated entropy; gamma_t > 0 favours their cluster."""
+    from hime.baselines import HiCS
+    from hime.experts import LinearExpert
+    rng = np.random.default_rng(5)
+    N, n = 12, 200
+    share = np.r_[np.full(6, 0.5), np.full(6, 0.03)]
+    y = np.concatenate([(rng.random(n) < p).astype(float) for p in share])
+    X = np.c_[np.ones(N * n), rng.normal(size=(N * n, 3))]
+    rows = [np.arange(n * i, n * (i + 1)) for i in range(N)]
+    e = LinearExpert(4, 0.0)
+    pb = {"client_rows": rows, "y": y, "experts": {"S": e}}
+    h = HiCS(N, 100, pb)
+    ups = [e.local_steps(np.zeros(4), X[r], y[r], 5, 0.002) for r in rows]   # small steps: unsaturated
+    h.update(np.arange(N), ups, [1.0] * N)
+    H = h._entropy(h.db)
+    assert H[:6].min() > H[6:].max(), H
+    picks = np.concatenate([h.draw(np.arange(N), 2, rng, t=0)[0] for _ in range(300)])
+    assert (picks < 6).mean() > 0.6, (picks < 6).mean()
+    print(f"HiCS-FL entropy balanced {H[:6].mean():.3f} vs imbalanced {H[6:].mean():.3f}; "
+          f"balanced share of picks {(picks < 6).mean():.2f}")
+
+
+def test_B5_run_in_engine(small):
+    w, pb, uav = small
+    out = run(pb, Config(T=40, M=10, seed=1004, sampler="hicsfl", use_alpha=False), uav)
+    ev = evaluate(pb, out["theta"])
+    print(f"engine with hicsfl: AUPRC {ev['auprc']:.3f} prevalence {ev['prevalence']:.3f}")
+    assert ev["auprc"] > 2 * ev["prevalence"]
