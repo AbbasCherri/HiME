@@ -55,7 +55,8 @@ step p8_baselines      $PYT tests/test_p8_baselines.py
 step p10_arms          $PYT tests/test_p10_arms.py
 step smoke             uv run python scripts/smoke.py
 step real_sanity       uv run python scripts/run_real.py --N 100 --seeds 1000 --T 100
-STEPS="p0_governance p1_realdata p2_oracle p3_experts gpu_fit p4_fusion p5_placement p6_participation p7_engine p8_baselines p10_arms smoke real_sanity"
+step theory_real       uv run python scripts/theory_real.py
+STEPS="p0_governance p1_realdata p2_oracle p3_experts gpu_fit p4_fusion p5_placement p6_participation p7_engine p8_baselines p10_arms smoke real_sanity theory_real"
 if [ $GPU = 1 ]; then
   step embed_throughput uv run python scripts/embed_v0.py --limit 2000
   step imagery_audit    uv run python scripts/audit_imagery.py
@@ -95,7 +96,7 @@ $(tail -n 20 "$LOG/$k.log")"
 done
 [ -n "$F" ] && printf "\nFailures:\n%s\n" "$F" >> "$LOG/summary.txt"
 echo >> "$LOG/summary.txt"; echo "Measurements:" >> "$LOG/summary.txt"
-grep -h "O5 evidence\|greedy/opt\|w_SI under\|toy example\|example 3.2\|engine with\|FedAU interval\|Fed-CBS mean\|HiCS-FL entropy\|CorrDebias:\|MTGC distance\|B8 success\|B9 radius\|newton vs scipy\|distance to central\|^N=\|^L=\|fold 0:\|clients without\|calib share\|floored\|has_post\|images/s\|FAILED (\|Blocked\|flagged\|^test fold\|^  v0:\|^audit check" "$LOG"/*.log >> "$LOG/summary.txt" 2>/dev/null || true
+grep -h "O5 evidence\|greedy/opt\|w_SI under\|toy example\|example 3.2\|engine with\|FedAU interval\|Fed-CBS mean\|HiCS-FL entropy\|CorrDebias:\|MTGC distance\|B8 success\|B9 radius\|newton vs scipy\|distance to central\|^N=\|^L=\|fold 0:\|clients without\|calib share\|floored\|has_post\|images/s\|FAILED (\|Blocked\|flagged\|^test fold\|^  v0:\|^audit check\|^PASS \|^FAIL \|^N/A \|^EVIDENCE\|^theory_real:\|zero-data clients" "$LOG"/*.log >> "$LOG/summary.txt" 2>/dev/null || true
 [ -f runs/smoke.json ] && cp runs/smoke.json "$LOG/"
 echo; sed -n "/^Failures:\|^Measurements:/,\$p" "$LOG/summary.txt"
 exit $FAIL
