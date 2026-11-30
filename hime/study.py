@@ -13,6 +13,7 @@ from .uav import best_altitude, calibrate_K, kmeans
 
 STUDY = Path("configs/study.json")
 CALIB = Path("configs/calibration.json")
+TUNED = Path("configs/tuned.json")
 
 
 def load(path=STUDY, **over):
@@ -41,6 +42,8 @@ def setup(N, seed, S, calib=None):
     P = np.array([e.nbytes for e in pb["experts"].values()], float)
     kap = kappas(P, np.ones(len(P)), K, budget=S["bh_frac"] * 2 * M * P.sum())
     base = dict(T=S["T"], M=M, C=C, kappa=tuple(int(k) for k in kap), L=S["L"], seed=seed)
+    if TUNED.exists():                                        # Phase 9 tuning result (HiME-2 hyperparameters)
+        base.update(json.loads(TUNED.read_text())["best"])
     info = dict(N=N, seed=seed, role=D.seed_role(seed), K=K, M=M, C=C, kappa=list(base["kappa"]),
                 radius_m=rad, altitude_m=h, coverage0=float(cov.mean()), clients=int(w["N"]))
     return w, pb, uav0, base, info

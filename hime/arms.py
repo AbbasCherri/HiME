@@ -4,7 +4,7 @@ Baselines run inside the same hierarchy as HiME-2 with static k-means UAVs (none
 without HiME's availability correction unless the method has its own (B3 FedAU, B8 known success
 probability), and without the group-global correction except MTGC (B7), which is that correction.
 """
-from .engine import Config, evaluate, run
+from .engine import Config, central, evaluate, run
 from .multimodal import fedloge_realign, joint_problem
 
 B = dict(placement="static", use_alpha=False, correction=False)
@@ -50,7 +50,7 @@ def config(arm, base, N):
 
 def run_arm(arm, pb, w, uav0, base, N):
     prob = problem(arm, pb, w)
-    out = run(prob, config(arm, base, N), uav0)
+    out = run(prob, config(arm, base, N), uav0, theta_star=central(prob))   # distance curves for figures
     th = dict(out["theta"])
     if arm == "B12_fedloge":
         th["J"] = fedloge_realign(th["J"])
