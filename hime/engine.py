@@ -25,6 +25,7 @@ class Config:
     kappa: tuple = (1, 1)            # per expert, in order of pb["experts"]
     Tp: int | None = None
     correction: bool = True
+    client_corr: bool = False        # B7 MTGC client-group correction z_i inside local steps
     L: float = 123.0                 # path-loss limit chosen by the coverage sweep (plan: 117)
     env: str = "suburban"
     hmin: float = 10.0
@@ -73,6 +74,7 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
     Pm = {m: E[m].nbytes for m in names}
     theta = {m: np.zeros(E[m].dim) for m in names}
     last = {m: theta[m].copy() for m in names}; H = {m: 0.0 for m in names}
+    zc = {m: np.zeros((N, E[m].dim)) for m in names} if cfg.client_corr else None
     uav = np.array(uav_xy0, float); edge = np.full(N, -1); moved = np.zeros(K, bool)
     B = dict(access_down=0, access_up=0, backhaul=0)
     samp = SAMPLERS[cfg.sampler](N, cfg.T, pb) if cfg.sampler in SAMPLERS else None   # baselines: no probe
@@ -146,11 +148,15 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                     i = mem[li]
                     if i not in cache:
                         lr = eta_l * (samp.lr_scale(i) if hasattr(samp, "lr_scale") else 1.0)
-                        cache[i] = E[m].local_steps(base, Xc[m][i], yc[i], cfg.tau, lr) - base
+                        cache[i] = E[m].local_steps(base, Xc[m][i], yc[i], cfg.tau, lr,
+                                                    None if zc is None else zc[m][i]) - base
                     acc += wt[k, i] * c / ah[i] * cache[i]
                 for i, v in cache.items():
                     upd.setdefault(i, []).append(v)
                 th_e[m][j] = E[m].project(base + cfg.eta_e * (acc / W[m][j] + yv[m][j]))
+                if zc is not None:                            # MTGC line 9: z_i += (x_i,H - x_j) / (H gamma)
+                    for i, v in cache.items():
+                        zc[m][i] += (base + v - th_e[m][j]) / (cfg.tau * eta_l)
             if samp is not None and upd:
                 ids = list(upd)
                 pid = {mem[li]: 1.0 / c for li, c in zip(S, hw)}  # draw prob (with-replacement: s p_i)
@@ -172,6 +178,8 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                     yv[m][act] += (Db - D[act]) / H[m]
                     rec[f"wy_{m}"] = float(np.abs((W[m][:, None] * yv[m]).sum(0)).max())
                 theta[m] = new; th_e[m][:] = new; last[m] = new.copy(); H[m] = 0.0
+                if zc is not None:
+                    zc[m][:] = 0.0                            # re-initialised each global round (line 3)
                 rec[f"kact_{m}"] = int(act[1:].sum())
                 B["backhaul"] += Pm[m] * rec[f"kact_{m}"] * (3 if cfg.correction else 2)
         if theta_star is not None and t % cfg.eval_every == 0:
