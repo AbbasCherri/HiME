@@ -2,6 +2,10 @@
 Tables (CSV, Markdown, LaTeX) and figures go to runs/paper/. Statistics: mean and t-based 95% CI over
 seeds; paired t-test and Wilcoxon signed-rank test of each arm against HiME-2 on the same seeds, Holm
 correction across arms within each (role, N).
+Rounds to target (added after the freeze, exploratory, not used for claims): per world, the first evaluated
+round at which an arm's summed distance to the central optimum is at or below HiME-2's final distance; runs
+that never reach it are censored and the share reaching it is reported. Joint-model arms (B10-B12) have a
+different parameterisation, so it is not defined for them.
 Usage: uv run python scripts/make_paper.py [--grid runs/grid] [--out runs/paper]"""
 import argparse
 import json
@@ -19,19 +23,46 @@ G, OUT = Path(a.grid), Path(a.out)
 (OUT / "tables").mkdir(parents=True, exist_ok=True); (OUT / "figures").mkdir(parents=True, exist_ok=True)
 
 
+JOINT = {"B10_fedmultimodal", "B11_pmcmfl", "B12_fedloge"}
+
+
+def curve(f):
+    """(round, summed distance to the central optimum) at every evaluated round of one run."""
+    h = f.with_name(f.name[:-len(".json")] + ".rounds.json")
+    if not h.exists():
+        return []
+    return [(r["t"], sum(v for k, v in r.items() if k.startswith("dist_"))) for r in json.loads(h.read_text())
+            if any(k.startswith("dist_") for k in r)]
+
+
+def rounds_to_target(df, curves):
+    """Adds rtt: first round reaching HiME-2's final distance in the same world (NaN: never, or undefined)."""
+    target = {k[:3]: c[-1][1] for k, c in curves.items() if k[3] == "hime2" and c}
+    rtt = []
+    for r in df.itertuples():
+        key = (r.setting, r.N, r.seed)
+        c = curves.get(key + (r.arm,), [])
+        hit = [t for t, d in c if key in target and d <= target[key]] if r.arm not in JOINT else []
+        rtt.append(hit[0] if hit else np.nan)
+    df["rtt"] = rtt
+    df["rtt_defined"] = ~df.arm.isin(JOINT)
+    return df
+
+
 def load():
-    rows = []
+    rows, curves = [], {}
     for f in G.glob("*/*/*/*.json"):
         if f.name.endswith(".rounds.json"):
             continue
         r = json.loads(f.read_text())
+        curves[(f.parts[-4], int(f.parts[-3]), int(f.parts[-2]), r["arm"])] = curve(f)
         m, inf = r["metrics"], r["info"]
         rows.append(dict(setting=f.parts[-4], N=int(f.parts[-3]), seed=int(f.parts[-2]), arm=r["arm"],
                          auprc=m["auprc"], ece=m.get("ece", np.nan), prevalence=m["prevalence"],
                          auprc_flagged=m.get("auprc_flagged", np.nan), auprc_unflagged=m.get("auprc_unflagged", np.nan),
                          mbytes=sum(r["bytes"].values()) / 1e6, K=inf["K"], M=inf["M"], coverage0=inf["coverage0"],
                          commit=r["provenance"].get("commit", "")))
-    return pd.DataFrame(rows)
+    return rounds_to_target(pd.DataFrame(rows), curves)
 
 
 def ci(x):
@@ -61,7 +92,9 @@ def main_table(df):
             d = (x[common] - ref[common]).to_numpy()
             pt = stats.ttest_rel(x[common], ref[common]).pvalue if arm != "hime2" and len(common) > 1 and d.std() > 0 else np.nan
             pw = stats.wilcoxon(d).pvalue if arm != "hime2" and len(common) > 5 and np.any(d != 0) else np.nan
+            reach = h.rtt.notna().mean() if h.rtt_defined.all() else np.nan
             rows.append(dict(setting=setting, N=N, arm=arm, seeds=len(h), auprc=m, ci95=hw, ece=e, mbytes=b,
+                             rounds_to_target=h.rtt.mean(), target_reached=reach,
                              delta_vs_hime2=d.mean() if len(d) else np.nan, p_t=pt, p_wilcoxon=pw))
         t = pd.DataFrame(rows)
         msk = t.p_t.notna()
@@ -123,11 +156,38 @@ def figures(df):
             if len(fl):
                 ax = fl.plot.bar(figsize=(7, 4)); ax.set_ylabel("AUPRC"); ax.set_title(f"{setting}, N={N}: flagged vs unflagged chips")
                 plt.tight_layout(); plt.savefig(OUT / "figures" / f"flagsplit_{setting}_N{N}.png", dpi=200); plt.close()
+    placement_map(plt)
     cov = df.groupby("N")[["coverage0", "K", "M"]].mean()
     if len(cov):
         fig, ax = plt.subplots(figsize=(5, 3.5))
         ax.plot(cov.index, cov.coverage0, marker="o"); ax.set_xlabel("N"); ax.set_ylabel("initial UAV coverage")
         fig.tight_layout(); fig.savefig(OUT / "figures" / "coverage_by_N.png", dpi=200); plt.close(fig)
+
+
+def placement_map(plt, N=100, seed=1000):
+    """Initial UAV placement and coverage for one development world (validation rows only, no test access),
+    recomputed with the same study.setup as every run."""
+    try:
+        from hime import study
+        S = study.load(str(study.STUDY))
+        calib = json.loads(study.CALIB.read_text()) if study.CALIB.exists() else None
+        w, pb, uav0, base, info = study.setup(N, seed, S, calib)
+    except Exception as e:                                   # no dataset here: say so, never fake it
+        print(f"placement map skipped: {e!r}")
+        return
+    xy, rad = pb["client_xy"], info["radius_m"]
+    d = np.hypot(xy[:, None, 0] - uav0[None, :, 0], xy[:, None, 1] - uav0[None, :, 1])
+    cov = (d <= rad).any(1)
+    fig, ax = plt.subplots(figsize=(6, 6))
+    for sel, c, lab in ((pb["direct"], "tab:green", "direct (terrestrial)"), (~pb["direct"] & cov, "tab:blue", "UAV-covered"),
+                        (~pb["direct"] & ~cov, "tab:gray", "uncovered")):
+        ax.scatter(xy[sel, 0], xy[sel, 1], s=8, c=c, label=lab)
+    for u in uav0:
+        ax.add_patch(plt.Circle(u, rad, fill=False, lw=0.6, color="tab:red"))
+    ax.scatter(uav0[:, 0], uav0[:, 1], marker="^", c="tab:red", s=25, label=f"UAV (K={info['K']})")
+    ax.set_aspect("equal"); ax.legend(fontsize=6, loc="upper right")
+    ax.set_title(f"N={N}, seed {seed}: initial placement, coverage {info['coverage0']:.2f}, r={rad:.0f} m")
+    fig.tight_layout(); fig.savefig(OUT / "figures" / f"placement_N{N}_seed{seed}.png", dpi=200); plt.close(fig)
 
 
 if __name__ == "__main__":
