@@ -128,7 +128,7 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
             elif samp is None:
                 S, hw = _draw(cfg, a[eU == j], int(s[j]), r_sm)
             else:
-                S, hw = samp.draw(mem, int(s[j]), r_sm)
+                S, hw = samp.draw(mem, int(s[j]), r_sm, t)
             upd = {}
             for k, m in enumerate(names):
                 if W[m][j] <= 0:
@@ -136,7 +136,9 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                 base = th_e[m][j]
                 acc = np.zeros_like(base)
                 cache = {}
-                if samp is not None and samp.biased and len(S):          # plain average of the selected
+                if samp is not None and samp.equal and len(S):           # unweighted mean of the selected
+                    hw = W[m][j] / (len(S) * wt[k, mem[S]])
+                elif samp is not None and samp.biased and len(S):        # data-size-weighted average
                     hw = np.full(len(S), W[m][j] / wt[k, mem[S]].sum())
                 for li, c in zip(S, hw):
                     i = mem[li]
@@ -144,12 +146,12 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                         cache[i] = E[m].local_steps(base, Xc[m][i], yc[i], cfg.tau, eta_l) - base
                     acc += wt[k, i] * c / ah[i] * cache[i]
                 for i, v in cache.items():
-                    upd.setdefault(i, []).append(wt[k, i] * v)
+                    upd.setdefault(i, []).append(v)
                 th_e[m][j] = E[m].project(base + cfg.eta_e * (acc / W[m][j] + yv[m][j]))
             if samp is not None and upd:
                 ids = list(upd)
                 pid = {mem[li]: 1.0 / c for li, c in zip(S, hw)}  # draw prob (with-replacement: s p_i)
-                samp.update(np.array(ids), [np.concatenate(upd[i]) for i in ids], [pid[i] for i in ids])
+                samp.update(np.array(ids), [np.concatenate(upd[i]) for i in ids], [pid[i] for i in ids], wt[0, ids])
             B["access_up"] += len(set(mem[S].tolist())) * sum(Pm.values())
         if samp is None:
             B["access_up"] += 4 * len(names) * len(U)           # gradient-norm probe (HiME-2 only)
