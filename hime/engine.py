@@ -205,6 +205,8 @@ def evaluate(pb, theta, rows_cal=None, rows_test=None):
     rc = pb["calib_rows"] if rows_cal is None else rows_cal
     rt = pb["test_rows"] if rows_test is None else rows_test
     g = {m: E[m].logit(theta[m], X[m]) for m in E}
+    if set(E) == {"J"}:                                       # joint-model baselines (B10-B12): no stacker
+        return dict(auprc=average_precision(y[rt], g["J"][rt]), prevalence=float(y[rt].mean()))
     p = fit_stacker(g["S"][rc], g["I"][rc], y[rc], lp)
     z = stacker_logit(p, g["S"][rt], g["I"][rt], lp)
     return dict(stacker=p.tolist(), auprc=average_precision(y[rt], z),
