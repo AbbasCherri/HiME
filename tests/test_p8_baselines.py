@@ -11,7 +11,7 @@ def _mc_total(sampler, mem, s, x, reps=40000, seed=0):
     tot = np.empty(reps)
     for r in range(reps):
         d, w = sampler.draw(mem, s, rng)
-        tot[r] = (w * x[d]).sum()
+        tot[r] = (w * x[mem[d]]).sum()
     return tot.mean(), tot.std() / np.sqrt(reps)
 
 
@@ -70,17 +70,19 @@ def test_B3_fedau_weight_recovers_inverse_participation():
     """Section 3: the average (cutoff) participation interval estimates 1/p_n; periodic -> exact period."""
     from hime.baselines import FedAU
     rng = np.random.default_rng(3)
-    p = np.array([0.5, 0.2, 0.1])
-    fa = FedAU(3)
-    part = rng.random((20000, 3)) < p
-    for t in range(1, 20000):
+    p, T, K = np.array([0.5, 0.2, 0.1]), 100000, 50
+    fa = FedAU(3, K)
+    part = rng.random((T, 3)) < p
+    for t in range(1, T):
         w = fa.step(part[t - 1])
-    assert np.allclose(w, 1 / p, rtol=0.05), w
+    target = (1 - (1 - p) ** K) / p                           # mean of min(Geometric(p), K)
+    se = np.sqrt((1 - p) / p ** 2 / (T * p))                  # sd of an interval / sqrt(#intervals)
+    assert np.all(np.abs(w - target) < 4 * se), (w, target, se)
     fb = FedAU(1)
     for t in range(1, 400):
         v = fb.step(np.array([t % 4 == 1]))
     assert abs(v[0] - 4) < 0.05
-    print("FedAU interval weights:", w.round(2), "target 1/p:", (1 / p).round(2))
+    print("FedAU interval weights:", w.round(2), "target (cutoff mean, about 1/p):", target.round(2))
 
 
 def test_B4_fedcbs_lowers_class_imbalance():
