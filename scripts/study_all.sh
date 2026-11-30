@@ -5,7 +5,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONHASHSEED=0 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 W="${1:-4}"; FAIL=0
-git rev-parse -q --verify refs/tags/freeze-v1 >/dev/null || { echo "Blocked: freeze-v1 tag missing"; exit 1; }
+git tag --points-at HEAD | grep -qx freeze-v1 || { echo "Blocked: HEAD is not freeze-v1 (run: git checkout freeze-v1)"; exit 1; }
+[ -z "$(git status --porcelain)" ] || { echo "Blocked: tree not clean"; exit 1; }
 O="uv run python scripts/orchestrate.py --workers $W"
 $O --role confirmation || FAIL=1
 $O --role replication || FAIL=1
