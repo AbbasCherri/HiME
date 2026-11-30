@@ -112,3 +112,9 @@ Coverage is that of the initial k-means placement. Gap = HiME-2 minus central AU
 - V0 grids extended: PCA r adds 16 and 32; lambda adds 0.1 and 1, because r = 64 and lambda = 0.01 sat at the grid edges.
 - V0 1-SE rule uses a paired SE (per-seed differences from the best cell) instead of the across-seed SE, which mostly measured fold difficulty.
 - Chips the imagery audit flags (pre-event-looking) are kept; a 0/1 flag is added as a feature of the image expert and results will be reported split by flag.
+
+## Fix: clients without training rows (30 Nov 2026)
+Some clients hold labelled rows only in calibration. Their gradient was 0/0 = NaN, which could reach the
+HiME-2 probe and sampling. `LinearExpert` now gives such clients the ridge term only. Engine numbers recorded
+before this fix (first real-data run, UAV sweep, first tuning pass) are superseded by reruns; V0 selection
+used pooled central fits and is unaffected.
