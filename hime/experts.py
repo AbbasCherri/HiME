@@ -41,10 +41,11 @@ class LinearExpert:
         return X @ th
 
     def loss(self, th, X, y):
-        return la_loss(X @ th, y, self.lp).mean() + 0.5 * self.lam * th[1:] @ th[1:]
+        data = la_loss(X @ th, y, self.lp).mean() if len(y) else 0.0   # a client may hold no training rows
+        return data + 0.5 * self.lam * th[1:] @ th[1:]
 
     def grad(self, th, X, y):
-        g = X.T @ (sigmoid(X @ th + self.lp) - y) / len(y)
+        g = X.T @ (sigmoid(X @ th + self.lp) - y) / max(len(y), 1)
         g[1:] += self.lam * th[1:]
         return g
 
