@@ -32,6 +32,10 @@ B5 HiCS-FL (Chen & Vikalo, NeurIPS 2024), Algorithm 1 and Section 3.4 / A.1: unt
    softmax(gamma_t mean H), gamma_t = 4 (1 - t / T_rounds), then a client in it by data size, until s distinct
    clients. db = output-layer bias update = the intercept update of each expert. Unweighted mean of the
    selected clients (line 17, `equal = True`).
+B6 Sun et al. (ICLR 2025), Algorithm 1: each selected client counts its participations t_i, sets
+   lambda_i = t_i / ((t+1) B) and scales its local step size by nu_i = 1 / (lambda_i N); the server takes
+   the unweighted mean of the selected models. B is the per-round batch (M); selection is uniform here
+   (the paper treats it as an external, possibly correlated process).
 """
 import numpy as np
 
@@ -188,7 +192,29 @@ class HiCS:
             self.db[i] = v[self.bias_at]; self.seen[i] = True
 
 
-SAMPLERS = {"delta": Delta, "kvib": KVib, "uniform_b": Uniform, "fedcbs": FedCBS, "hicsfl": HiCS}
+class CorrDebias:
+    name = "corrdebias"
+    biased = equal = True
+
+    def __init__(self, N, T, pb, B=None):
+        self.cnt = np.zeros(N); self.N = N; self.B = B; self.t = 0
+
+    def draw(self, mem, s, rng, t=None):
+        S = rng.choice(len(mem), size=s, replace=False)
+        self.cnt[mem[S]] += 1                                       # line 5: t_i <- t_i + 1
+        self.t = t or self.t
+        return S, np.ones(s)
+
+    def lr_scale(self, i):
+        lam = self.cnt[i] / (max(self.t, 1) * self.B)               # lambda_i = t_i / ((t+1) B), t from 1
+        return 1.0 / (lam * self.N)
+
+    def update(self, ids, vecs, probs, lam=None):
+        pass
+
+
+SAMPLERS = {"delta": Delta, "kvib": KVib, "uniform_b": Uniform, "fedcbs": FedCBS, "hicsfl": HiCS,
+            "corrdebias": CorrDebias}
 
 
 class FedAU:
