@@ -17,7 +17,7 @@ adoption rule **before** any diagnostic is run.
 | a05-a08 | T 300 with eta_l0 0.5, 0.25, 0.1, 0.05 |
 | a09-a10 | server momentum (beta 0.9, lr 1) at eta_l0 0.5 and 0.1 |
 | a11-a12 | adaptive server step (Adam-style, lr 0.1, beta 0.9) at eta_l0 0.5 and 0.1 |
-| b01-b02 | edge-level damped Newton step (trust region 5) at T 100 and T 30 |
+| b01-b02 | edge-level Newton step with Levenberg-Marquardt damping 1/(eta_l tau) and trust region 5, at T 100 and T 30 |
 | c05 | post-minus-pre-event embedding features (DINOv2-S, nendophoto2022) appended to the image block |
 | c06 | flag-aware stacker (separate fusion weights for flagged and unflagged chips) |
 | c07 | c05 + c06 |
@@ -30,6 +30,12 @@ the paired 95% t-interval of the per-seed difference lies above 0. Centralized c
 cannot be adopted. If two or more qualify, x01 joins them and is adopted only if it meets the same rule;
 otherwise the single change with the largest gain is adopted. If nothing qualifies, the decision is no-go:
 no v2 study is run and the outcome is reported as such.
+
+## Changes before the diagnostic run
+- The first edge Newton form (damping 1e-6) moved further from the central optimum than plain averaging in the
+  oracle-world test (distance 4.02 vs 1.89, `runs/logs/p13_tests.log`): each edge sees one or two sampled clients
+  a round and, with rare positives, nearly flat curvature, so the undamped step hit the trust region every round.
+  The damping was set to 1/(eta_l tau) from that oracle test alone, before any validation row was used.
 
 ## Results
 Pending the WSL run.
