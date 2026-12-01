@@ -6,7 +6,8 @@ Rounds to target (added after the freeze, exploratory, not used for claims): per
 round at which an arm's summed distance to the central optimum is at or below HiME-2's final distance; runs
 that never reach it are censored and the share reaching it is reported. Joint-model arms (B10-B12) have a
 different parameterisation, so it is not defined for them.
-Usage: uv run python scripts/make_paper.py [--grid runs/grid] [--out runs/paper]"""
+Usage: uv run python scripts/make_paper.py [--grid runs/grid] [--out runs/paper] [--ref hime2]
+v2: uv run python scripts/make_paper.py --grid runs/grid_v2 --out runs/paper_v2 --ref hime3"""
 import argparse
 import json
 from pathlib import Path
@@ -18,7 +19,11 @@ from scipy import stats
 ap = argparse.ArgumentParser()
 ap.add_argument("--grid", default="runs/grid")
 ap.add_argument("--out", default="runs/paper")
+ap.add_argument("--ref", default="hime2", help="reference arm for paired tests (v2: hime3)")
 a = ap.parse_args()
+REF = a.ref
+MAIN = ("confirmation", "replication", "confirmation2", "replication2", "tuning", "development")
+TEST = ("confirmation", "replication", "confirmation2", "replication2")
 G, OUT = Path(a.grid), Path(a.out)
 (OUT / "tables").mkdir(parents=True, exist_ok=True); (OUT / "figures").mkdir(parents=True, exist_ok=True)
 
@@ -37,7 +42,7 @@ def curve(f):
 
 def rounds_to_target(df, curves):
     """Adds rtt: first round reaching HiME-2's final distance in the same world (NaN: never, or undefined)."""
-    target = {k[:3]: c[-1][1] for k, c in curves.items() if k[3] == "hime2" and c}
+    target = {k[:3]: c[-1][1] for k, c in curves.items() if k[3] == REF and c}
     rtt = []
     for r in df.itertuples():
         key = (r.setting, r.N, r.seed)
@@ -83,25 +88,49 @@ def holm(p):
 def main_table(df):
     out = []
     for (setting, N), g in df.groupby(["setting", "N"]):
-        ref = g[g.arm == "hime2"].set_index("seed")["auprc"]
+        ref = g[g.arm == REF].set_index("seed")["auprc"]
         rows = []
         for arm, h in g.groupby("arm"):
             m, hw = ci(h.auprc); e, _ = ci(h.ece); b, _ = ci(h.mbytes)
             x = h.set_index("seed")["auprc"]
             common = x.index.intersection(ref.index)
             d = (x[common] - ref[common]).to_numpy()
-            pt = stats.ttest_rel(x[common], ref[common]).pvalue if arm != "hime2" and len(common) > 1 and d.std() > 0 else np.nan
-            pw = stats.wilcoxon(d).pvalue if arm != "hime2" and len(common) > 5 and np.any(d != 0) else np.nan
+            pt = stats.ttest_rel(x[common], ref[common]).pvalue if arm != REF and len(common) > 1 and d.std() > 0 else np.nan
+            pw = stats.wilcoxon(d).pvalue if arm != REF and len(common) > 5 and np.any(d != 0) else np.nan
             reach = h.rtt.notna().mean() if h.rtt_defined.all() else np.nan
             rows.append(dict(setting=setting, N=N, arm=arm, seeds=len(h), auprc=m, ci95=hw, ece=e, mbytes=b,
                              rounds_to_target=h.rtt.mean(), target_reached=reach,
-                             delta_vs_hime2=d.mean() if len(d) else np.nan, p_t=pt, p_wilcoxon=pw))
+                             **{f"delta_vs_{REF}": d.mean() if len(d) else np.nan}, p_t=pt, p_wilcoxon=pw))
         t = pd.DataFrame(rows)
         msk = t.p_t.notna()
         t.loc[msk, "p_t_holm"] = holm(t.loc[msk, "p_t"])
         msk = t.p_wilcoxon.notna()
         t.loc[msk, "p_wilcoxon_holm"] = holm(t.loc[msk, "p_wilcoxon"])
         out.append(t.sort_values("auprc", ascending=False))
+    return pd.concat(out) if out else pd.DataFrame()
+
+
+def pooled_table(df):
+    """Preregistered pooled test (v2): each arm minus the reference, paired over every (N, seed) of a role;
+    mean and t-based 95% CI, paired t-test, Holm across arms within the role."""
+    out = []
+    for setting, g in df[df.setting.isin(TEST)].groupby("setting"):
+        p = g.pivot_table(index=["N", "seed"], columns="arm", values="auprc")
+        if REF not in p:
+            continue
+        rows = []
+        for arm in [c for c in p.columns if c != REF]:
+            d = (p[arm] - p[REF]).dropna().to_numpy()
+            if len(d) < 2:
+                continue
+            m, h = ci(d)
+            rows.append(dict(setting=setting, arm=arm, pairs=len(d), delta=m, ci95=h,     # paired t = one-sample t on d
+                             p_t=stats.ttest_1samp(d, 0.0).pvalue if d.std() > 0 else np.nan))
+        t = pd.DataFrame(rows)
+        if len(t):
+            msk = t.p_t.notna()
+            t.loc[msk, "p_t_holm"] = holm(t.loc[msk, "p_t"])
+            out.append(t.sort_values("delta", ascending=False))
     return pd.concat(out) if out else pd.DataFrame()
 
 
@@ -124,7 +153,7 @@ def figures(df):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    main = [s for s in df.setting.unique() if s in ("confirmation", "replication", "tuning", "development")]
+    main = [s for s in df.setting.unique() if s in MAIN]
     for setting in main:
         g = df[df.setting == setting]
         for N in sorted(g.N.unique()):
@@ -196,15 +225,18 @@ if __name__ == "__main__":
         raise SystemExit(f"no runs under {G}")
     df.to_csv(OUT / "tables" / "all_runs.csv", index=False)
     mt = main_table(df)
-    save(mt[~mt.arm.str.startswith("hime2_")], "main")
-    save(mt[mt.arm.str.startswith("hime2")], "ablations")
+    save(mt[~mt.arm.str.startswith(REF + "_")], "main")
+    save(mt[mt.arm.str.startswith(REF)], "ablations")
+    pt = pooled_table(df)
+    if len(pt):
+        save(pt, "pooled")
     save(flag_table(df), "flag_split")
-    sens = mt[(~mt.setting.isin(["confirmation", "replication", "tuning", "development"]))]
+    sens = mt[(~mt.setting.isin(MAIN))]
     if len(sens):
         save(sens, "sensitivity")
     figures(df)
     print(f"paper: {len(df)} runs, settings {sorted(df.setting.unique())}, commits {sorted(df.commit.unique())}")
-    for setting in ("confirmation", "replication"):
-        s = mt[(mt.setting == setting) & (mt.arm == "hime2")]
+    for setting in TEST:
+        s = mt[(mt.setting == setting) & (mt.arm == REF)]
         for _, r in s.iterrows():
             print(f"paper {setting} N={r.N}: HiME-2 AUPRC {r.auprc:.4f} ± {r.ci95:.4f} over {r.seeds} seeds")
