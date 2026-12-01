@@ -42,7 +42,7 @@ class Config:
     server_opt: str = "plain"        # plain | momentum | adam: server step on the global pseudo-gradient
     server_lr: float = 1.0
     server_beta: float = 0.9
-    edge_newton: bool = False        # HiME edges: Levenberg-Marquardt Newton step from client gradients, Hessians
+    edge_newton: bool = False        # HiME edges: quasi-Newton step from client gradients and running Hessian
     newton_cap: float = 5.0          # trust region on the Newton step norm
 
 
@@ -95,6 +95,8 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
     vel = {m: np.zeros(E[m].dim) for m in names}              # server momentum / Adam first moment
     sec = {m: np.zeros(E[m].dim) for m in names}              # Adam second moment
     newton = cfg.edge_newton and samp is None
+    hbar = {m: np.zeros((K + 1, E[m].dim, E[m].dim)) for m in names} if newton else None  # edge curvature EMA
+    hset = {m: np.zeros(K + 1, bool) for m in names} if newton else None
     for t in range(1, cfg.T + 1):
         if (t - 1) % Tp == 0:                                 # placement epoch
             nd = np.flatnonzero(~pb["direct"])
@@ -188,13 +190,13 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                         coef = W[m][j] / len(S) if samp is not None and samp.equal else 0.0
                     acc += coef / ah[i] * cache[i]
                 if newton:
-                    if cache:
-                        # Levenberg-Marquardt damping 1/(eta_l tau): the plain local step in flat directions,
-                        # Newton where the sampled clients' curvature is informative
-                        Hm = hac / W[m][j] + np.eye(len(base)) / (eta_l * cfg.tau)
-                        step = -np.linalg.lstsq(Hm, acc / W[m][j], rcond=None)[0]
-                        nrm = np.linalg.norm(step)
-                        step *= min(1.0, cfg.newton_cap / max(nrm, 1e-300))
+                    if cache:                                 # quasi-Newton: running curvature, light damping,
+                        Hn = hac / W[m][j]                    # decaying step (1 + t/10)^-1/2, trust region
+                        hbar[m][j] = Hn if not hset[m][j] else 0.5 * hbar[m][j] + 0.5 * Hn
+                        hset[m][j] = True
+                        Hd = hbar[m][j] + (1e-3 * np.trace(hbar[m][j]) / len(base) + 1e-8) * np.eye(len(base))
+                        step = -((1 + t / 10) ** -0.5) * np.linalg.solve(Hd, acc / W[m][j])
+                        step *= min(1.0, cfg.newton_cap / max(np.linalg.norm(step), 1e-300))
                     else:
                         step = np.zeros_like(base)
                     th_e[m][j] = E[m].project(base + cfg.eta_e * (step + yv[m][j]))
