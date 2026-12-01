@@ -39,13 +39,14 @@ FED = {
     "c05": ({}, dict(change=True), {}),
     "c06": ({}, {}, dict(flag_stacker=True)),
     "c07": ({}, dict(change=True), dict(flag_stacker=True)),
+    "z01": (dict(eta_l0=0.25, use_alpha=False, use_chi=False, correction=False), {}, {}),   # removal check vs a02
 }
 # centralized ceilings: (world options, evaluate options or "mlp")
 CEN = {"c01": ({}, {}), "c02": (dict(change=True), {}), "c03": ({}, dict(flag_stacker=True)), "c04": ({}, "mlp")}
 CAP = 24
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--configs", nargs="+", default=list(FED) + list(CEN))
+ap.add_argument("--configs", nargs="+", default=[c for c in list(FED) + list(CEN) if c != "z01"])
 ap.add_argument("--N", type=int, default=100)
 ap.add_argument("--out", default="runs/diag")
 ap.add_argument("--combo", action="store_true")
@@ -130,6 +131,9 @@ def summarize():
         di = f"{r['dist_I']:7.2f}" if r["dist_I"] is not None else "      -"
         print(f"{c:6s} {r['kind']:9s} {r['auprc']:7.4f} {r['auprc_I']:7.4f} {r['gain']:+8.4f} {r['ci95']:7.4f} {mb} {di} {r['adopt']}")
     print(f"configs run: {len(rows)} of cap {CAP}; adopted: {[c for c, r in rows.items() if r['adopt']]}")
+    if "z01" in rows and "a02" in rows:                      # correction removal check (docs/IMPROVE.md)
+        d = load("z01") - load("a02")
+        print(f"z01 - a02: {d.mean():+.4f} +- {tq * d.std(ddof=1) / np.sqrt(len(d)):.4f}")
     return rows
 
 
