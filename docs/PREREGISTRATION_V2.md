@@ -18,6 +18,9 @@ adoption rule (step size 0.25), with those corrections removed.
 - `hime/arms.py`: HiME-3 = HiME-2 with eta_l0 0.25, `use_alpha`, `use_chi` and `correction` off.
 - `scripts/make_paper.py --grid runs/grid_v2 --out runs/paper_v2 --ref hime3`: every statistic and table.
 - `scripts/study_all_v2.sh`: the one command that runs the grid and the paper.
+- `scripts/data_v2.sh`: the v2 seeds' splits and client partitions, made by the dataset's own tool into an overlay
+  (`runs/data_v2`) that links to the untouched release; their sha256 are locked in `runs/data_v2/v2_lock.sha256`
+  and checked before the grid runs.
 
 ## Arms and seeds
 - Arms: HiME-3; its ablations (uniform sampler, design v1 sampler, static UAVs, step 0.5, corrections back on);
