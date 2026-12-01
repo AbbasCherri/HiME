@@ -60,3 +60,28 @@ def test_change_features_difference_and_indicator(tmp_path):
         np.save(d / "ids.npy", np.array(ids)); np.save(d / "chip_cls_none.npy", np.array(E, np.float32))
     f = change_features(np.array([1, 2, 3, 4]), audit=tmp_path)
     assert np.allclose(f, [[0.5, 1.5, 1], [0, 0, 0], [4, 5, 1], [0, 0, 0]])
+
+
+def test_vault_retires_v1_test_seeds_and_needs_freeze_v2(monkeypatch):
+    import pytest
+    from hime import data as D
+    v = D.TestVault([1, 2])
+    monkeypatch.setattr(D.TestVault, "frozen", lambda self: True)
+    with pytest.raises(PermissionError):
+        v.rows(3000)                                          # retired even at a freeze tag
+    assert list(v.rows(5000)) == [1, 2]
+    monkeypatch.setattr(D.TestVault, "frozen", lambda self: False)
+    with pytest.raises(PermissionError):
+        v.rows(6000)                                          # v2 seeds only at freeze-v2
+
+
+def test_hime3_and_central_arms(small):
+    from hime.arms import ARMS, run_arm
+    w, pb, uav = small
+    assert ARMS["hime3"] == dict(eta_l0=0.25, use_alpha=False, use_chi=False, correction=False)
+    base = dict(T=6, M=10, C=None, kappa=(1, 1), seed=1004, eval_every=10)
+    ev, out = run_arm("central", pb, w, uav, base, len(pb["client_rows"]))
+    assert ev["auprc"] == evaluate(pb, central(pb))["auprc"] and sum(out["bytes"].values()) == 0
+    ev3, out3 = run_arm("hime3", pb, w, uav, base, len(pb["client_rows"]))
+    evc, outc = run_arm("hime3_corr", pb, w, uav, base, len(pb["client_rows"]))
+    assert np.isfinite(ev3["auprc"]) and out3["bytes"]["backhaul"] < outc["bytes"]["backhaul"]   # no correction downlink
