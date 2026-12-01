@@ -49,6 +49,13 @@ class LinearExpert:
         g[1:] += self.lam * th[1:]
         return g
 
+    def hess(self, th, X, y):
+        """Hessian of F at th (data term averaged over the client's rows, plus the ridge)."""
+        p = sigmoid(X @ th + self.lp)
+        Hm = (X * (p * (1 - p))[:, None]).T @ X / max(len(y), 1)
+        Hm[np.arange(1, self.dim), np.arange(1, self.dim)] += self.lam
+        return Hm
+
     def local_steps(self, th, X, y, tau, lr, corr=None):
         """tau projected GD steps; `corr` is an additive gradient correction (MTGC client-group term)."""
         for _ in range(tau):
