@@ -134,3 +134,9 @@ Pooled preregistered test, arm minus HiME-3 over 60 paired (N, seed), Holm withi
 | centralized reference | +0.012 +- 0.009 (0.056) | +0.011 +- 0.006 (0.003) | H4: gap 0.011-0.012 (v1: 0.048) |
 
 H5: HiME-3 AUPRC on flagged chips 0.22-0.23 against 0.35-0.36 on unflagged chips, in every role and N.
+
+Standalone regeneration (1 Dec 2026, WSL, at `freeze-v2`): `uv run python scripts/make_paper.py --grid runs/grid_v2
+--out runs/paper_v2 --ref hime3` rebuilt every v2 table (main, ablations, pooled and flag split as CSV, Markdown and
+LaTeX, plus all_runs.csv: 13 files) and figure (20) from the 2,400 runs, with the same numbers as above
+(`runs/logs/paper_v2_standalone.log`). The main table carries 95% CIs and Holm-corrected paired t and Wilcoxon
+tests; the pooled table holds the preregistered pooled test and the centralized reference.
