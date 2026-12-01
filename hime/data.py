@@ -107,8 +107,31 @@ def image_flag(building_id, flag_file=None):
     return np.isin(building_id, np.load(f)).astype(float)
 
 
+AUDIT = Path("runs/imagery_audit")                           # DINOv2-S embeddings built by audit_imagery.py
+
+
+def change_features(building_id, audit=None, pre="nendophoto2022", post="seamlessphoto", enc="dinov2_vits14"):
+    """Post-minus-pre-event embedding difference (CLS, DINOv2-S) and a has-pre-chip indicator; zero where the
+    building has no pre-event chip."""
+    a = Path(audit or AUDIT)
+    vecs = []
+    for layer in (post, pre):
+        d = a / layer / enc
+        ids = np.load(d / "ids.npy")
+        E = np.load(d / "chip_cls_none.npy", mmap_mode="r")
+        pos = np.minimum(np.searchsorted(ids, building_id), len(ids) - 1)
+        ok = ids[pos] == building_id
+        v = np.zeros((len(building_id), E.shape[1]))
+        v[ok] = E[pos[ok]]
+        vecs.append((v, ok))
+    (vp, okp), (vq, okq) = vecs
+    both = okp & okq
+    out = np.where(both[:, None], vp - vq, 0.0)
+    return np.c_[out, both.astype(float)]
+
+
 def world(N, seed, eval_role="val", encoder="dinov2_vits14", emb_root=None, root=None, direct_frac=0.2,
-          exclude_blocks=None, flag_file=None):
+          exclude_blocks=None, flag_file=None, change=False):
     """Build the dict that `pipeline.prepare` consumes. Only client rows (train, calib) and the evaluation
     rows are materialised. eval_role='val' for development/tuning; 'test' goes through the TestVault."""
     from .rng import stream
@@ -145,6 +168,8 @@ def world(N, seed, eval_role="val", encoder="dinov2_vits14", emb_root=None, root
         med = meta["medoid_building_id"].map(full).to_numpy()
     direct = med <= np.quantile(med, direct_frac) if direct_frac > 0 else np.zeros(len(cid), bool)
     alpha = stream(seed, "availability_draw", N).beta(4, 2, size=len(cid))
+    if change:                                    # post-minus-pre-event features (improvement study)
+        xI = np.c_[xI, change_features(b["building_id"].to_numpy())]
     return dict(xS=xS, xI=xI, y=b["y_collapse"].to_numpy(float), client=client,
                 calib=member & (b["client_role"] == "calib").to_numpy(), test=ev,
                 client_xy=meta[["x_m", "y_m"]].to_numpy(float), direct=direct, alpha=alpha, N=len(cid),

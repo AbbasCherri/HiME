@@ -39,10 +39,11 @@ def eval_role(seed):
     return "test" if D.seed_role(seed) in ("confirmation", "replication") else "val"
 
 
-def setup(N, seed, S, calib=None):
-    """Returns (world, problem, uav0, base config dict, info). Test-role seeds go through the TestVault."""
+def setup(N, seed, S, calib=None, **world_kw):
+    """Returns (world, problem, uav0, base config dict, info). Test-role seeds go through the TestVault.
+    `world_kw` passes options such as change=True to data.world."""
     cell, r, lam_I = v0_for(seed, S)
-    w = D.world(N, seed, eval_role=eval_role(seed), encoder=cell, emb_root=S["emb_root"])
+    w = D.world(N, seed, eval_role=eval_role(seed), encoder=cell, emb_root=S["emb_root"], **world_kw)
     full = w["xI"].shape[1]
     pb = prepare(w, r=None if not r or r >= full else r, lam=S["lam_S"])
     pb["experts"]["I"].lam = lam_I
