@@ -167,7 +167,11 @@ no file. The orchestrator now reports this through the manifest; N = 200 is run 
 Run with `bash scripts/study_all.sh 4` at `freeze-v1.1`, exit 0 (`runs/logs/study_all_v11.log`).
 - **Completeness:** confirmation 1,140/1,140 and replication 1,140/1,140 runs (19 arms x 3 N x 20 seeds); seven
   sensitivity grids 380/380 each; 0 errors; no NaN or Infinity in any round history. Provenance names `58a2b4c`
-  (freeze-v1) or `8adc25b` (freeze-v1.1). Test rows were read only through the TestVault at a freeze tag.
+  (freeze-v1) or `8adc25b` (freeze-v1.1). Test rows were read only through the TestVault at a freeze tag: every one
+  of the 4,940 runs records a tagged commit with an empty diff (`e3b0c442`) and no untracked files (3,731
+  confirmation and 1,101 replication runs at `58a2b4c`; 69 and 39 at `8adc25b`).
+- **Verification log:** `runs/logs/verify_v11.log` (1 Dec 2026): test summary, manifests, provenance, a standalone
+  `uv run python scripts/make_paper.py` over the 4,940 runs (same numbers as below) and the identity check.
 - **Paper:** `scripts/make_paper.py` regenerated `runs/paper/tables/{main,ablations,sensitivity,flag_split,all_runs}`
   (CSV, Markdown, LaTeX) and the convergence, trade-off, flag-split, coverage and placement figures from 4,940 runs.
 - **Data:** `~/HiME-dataset/MANIFEST.sha256` is identical to the Hugging Face copy; 364 of 365 entries verify with 0
