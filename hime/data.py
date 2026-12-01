@@ -12,8 +12,10 @@ from pathlib import Path
 import numpy as np
 
 SEED_ROLES = {"development": range(1000, 1005), "tuning": range(2000, 2005),
-              "confirmation": range(3000, 3020), "replication": range(4000, 4020)}
-TEST_ROLES = {"confirmation", "replication"}
+              "confirmation": range(3000, 3020), "replication": range(4000, 4020),
+              "confirmation2": range(5000, 5020), "replication2": range(6000, 6020)}
+TEST_ROLES = {"confirmation", "replication", "confirmation2", "replication2"}
+RETIRED = {"confirmation", "replication"}       # test rows seen in the v1 study; never handed out again
 # MMI_shape is undefined in every source the release checked (notodata source.py), so it is not used.
 LOG_IM = ["PGA", "PGV", "SA_0_3", "SA_1_0", "SA_3_0"]
 SEISMIC = LOG_IM + ["MMI_original"]
@@ -40,11 +42,12 @@ def seed_role(seed: int) -> str:
 
 
 class TestVault:
-    """Hands out test rows only for test-role seeds, on a clean tree tagged freeze-v1 or freeze-v1.1.
-    freeze-v1.1 is freeze-v1 plus the logged non-finite fix (docs/STATUS.md); nothing else changed."""
+    """Hands out test rows only for the v2 test roles (confirmation2, replication2), on a clean tree tagged
+    freeze-v2. The v1 test seeds (3000-4019) are retired: their rows were read at freeze-v1/v1.1 and are refused
+    here (the v1 results stay reproducible at those tags)."""
     __test__ = False
 
-    def __init__(self, test_index, tag=("freeze-v1", "freeze-v1.1")):
+    def __init__(self, test_index, tag=("freeze-v2",)):
         self._idx, self.tag = test_index, (tag,) if isinstance(tag, str) else tuple(tag)
 
     def frozen(self) -> bool:
@@ -55,6 +58,8 @@ class TestVault:
     def rows(self, seed: int):
         if seed_role(seed) not in TEST_ROLES:
             raise PermissionError(f"seed {seed} is {seed_role(seed)}: no test access")
+        if seed_role(seed) in RETIRED:
+            raise PermissionError(f"seed {seed}: v1 test seeds are retired (docs/IMPROVE.md)")
         if not self.frozen():
             raise PermissionError("tree not frozen: test rows refused")
         return self._idx

@@ -108,8 +108,10 @@ def test_P1_world_adapter(root):
     assert w["xS"].shape[1] == 6 and w["xI"].shape[1] == 384
     assert not np.isnan(w["y"]).any() and w["test"].any() and (w["client"][w["test"]] == -1).all()
     assert w["calib"].sum() > 0 and w["N"] == len(w["client_xy"])
-    if D.TestVault([0]).frozen():                             # at the freeze-v1 commit the vault opens
-        assert D.world(100, 3000, eval_role="test", root=root)["test"].any()
+    with pytest.raises(PermissionError):                      # v1 test seeds are retired
+        D.world(100, 3000, eval_role="test", root=root)
+    if D.TestVault([0]).frozen():                             # at the freeze-v2 commit the vault opens
+        assert D.world(100, 5000, eval_role="test", root=root)["test"].any()
     else:
         with pytest.raises(PermissionError):
-            D.world(100, 3000, eval_role="test", root=root)
+            D.world(100, 5000, eval_role="test", root=root)
