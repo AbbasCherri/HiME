@@ -1,7 +1,8 @@
 # HiME-2 implementation status (plan v2, 20 Nov 2026)
 
-Written on a dev machine; executed on the WSL machine. All test layers for Phases 0 and 2-7 and the
-smoke run pass there on the synthetic oracle world (24 Nov 2026).
+Written on a dev machine; executed on the WSL machine. Every test layer, the smoke run, the real-data sanity
+run and the real-data theory checks pass there at `freeze-v1.1` (1 Dec 2026, runner log
+`runs/test_logs/20261201-132508`). The full post-freeze grid is complete (results below).
 
 ## Run on the execution machine
 ```
@@ -13,10 +14,10 @@ Set `HIME_DATA=/path/to/release` to enable the real-data tests.
 ## Gates
 | Gate | Status | Note |
 |---|---|---|
-| A engineering | Passed (oracle world) | Tests for Phases 0, 2-7 and the smoke run pass on WSL; real-data layer Blocked |
-| B fidelity | Partially verified | Proposition tests exist for 1, 2, 3', 4', 9, 10, 11, Lemma 1', 7', 8, 9', Theorem 1, Theorem 2 (uncapped) |
-| C reproduction | Blocked | No dataset; baselines unimplemented |
-| D independent | Not attempted | Never self-awarded |
+| A engineering | Passed | All 14 runner steps pass on WSL at `freeze-v1.1`, real-data layer included (`runs/test_logs/20261201-132508/summary.txt`) |
+| B fidelity | Passed where applicable | Oracle-world tests for Props 1, 2, 3', 4', 9, 10, 11, Lemma 1', 7', 8, 9', Theorem 1, Theorem 2 (uncapped) pass; on real data `scripts/theory_real.py` passes 24 of 24 applicable checks, 4 stated not applicable (`runs/theory_real.json`) |
+| C reproduction | Passed | B1-B12 implemented from docs/papers, each with a passing defining-property test and a reproduced published result (`docs/BASELINES.md`); all run on the same worlds, budgets, bytes and CRN as HiME-2; every manifest 100% |
+| D independent | Not attempted | Reviewer package ready (`docs/REVIEWER.md`); passes only when someone else reproduces the main table. Never self-awarded |
 
 ## Phases
 | Phase | Status |
@@ -29,11 +30,11 @@ Set `HIME_DATA=/path/to/release` to enable the real-data tests.
 | 5 Placement | Written, incl. exact MILP and H6 ratio dump to `runs/` |
 | 6 Participation | Written. O5 capped-case evidence printed by test |
 | 7 Engine, hierarchy, bytes | Written. Smoke script in `scripts/smoke.py` |
-| 8 Baselines B1-B12 | Implemented from docs/papers (`hime/baselines.py`, `hime/multimodal.py`, `hime/arms.py`); property and toy-result tests in `tests/test_p8_baselines.py`, pending their WSL run |
-| 9 V0 grid, calibration, tuning, freeze | Four-encoder grid built; selection with paired SE running. `scripts/calibrate.py`, `scripts/tune.py`, `docs/PREREGISTRATION.md`, `scripts/freeze.sh` written |
-| 10 Orchestration | `scripts/orchestrate.py` (resumable, manifest, provenance), every arm smoke-tested in `tests/test_p10_arms.py` |
-| 11 Confirmation, replication, sensitivity | `scripts/study_all.sh`; runs only at the freeze-v1 commit |
-| 12 Release | `scripts/make_paper.py` regenerates all tables and figures; `docs/REVIEWER.md` for Gate D |
+| 8 Baselines B1-B12 | Done. Implemented from docs/papers; property and published-result tests pass on WSL (`docs/BASELINES.md`) |
+| 9 V0 grid, calibration, tuning, freeze | Done. V0 by the paired-SE rule (`configs/v0.json`), K/M/C at 123 dB, 12 tuning trials, preregistration committed, `freeze-v1` set on a clean tree; `freeze-v1.1` adds the logged non-finite fix |
+| 10 Orchestration | Done. Resumable, provenance per run, manifests count only finite runs over the full grid |
+| 11 Confirmation, replication, sensitivity | Done. 4,940 runs; every manifest 100%, 0 errors, 0 non-finite (1 Dec 2026) |
+| 12 Release | Done. `scripts/make_paper.py` regenerated every table and figure from the saved runs; `docs/REVIEWER.md` for Gate D |
 
 ## Assumptions made where the plan or design v1 was not available (AMBIGUITY_LOG)
 1. Design v1 Proposition 7 is not in hand. `schedule.kappas` minimises sum drift_m kappa_m^p subject to
@@ -133,14 +134,16 @@ The first pass of the post-freeze grid at `freeze-v1` found two problems, both i
   (B5 HiCS-FL, B6 Sun et al.) divided the edge weight by it and multiplied back, 0 x inf = NaN; the data-weighted
   ones (B4 Fed-CBS, B9 Khelf) did the same when every selected client of an edge had weight 0. The run then
   wrote an AUPRC computed from NaN scores. 29 of 4,347 saved runs (B4, B6, B9 in confirmation 100/3018 and every
-  sensitivity grid there, 200/3001, 200/3002, 200/3004, replication 200/4002) carried NaN in their round history.
+  sensitivity grid there, 200/3001, 200/3002, 200/3004, replication 200/4002) carried NaN in their round history;
+  with the N = 200 worlds filled in, 76 runs in all were non-finite or crashed, all in these baseline arms.
 - **Crash.** In the same worlds HiCS-FL picked a cluster holding only such clients and drew with
   probabilities 0/0 (`ValueError: Probabilities contain NaN`).
 
 Fix (`hime/engine.py`, `hime/baselines.py`): a zero-weight client keeps its 1/|S| share under an equal-weight
 rule and gets none under a data-weighted rule; HiCS-FL draws uniformly inside a zero-mass cluster. Both branches
 run only where the old code produced NaN or crashed; every other operation, and its order, is unchanged, so
-every finite run is bit-identical (checked by re-running finite worlds at `freeze-v1.1`, see below).
+every finite run is bit-identical: re-running confirmation N = 50 seed 3000 at `freeze-v1.1` for HiME-2, B3, B4,
+B5, B6 and B9 reproduced the `freeze-v1` metrics and round histories exactly (`runs/logs/identity_v11.log`).
 The orchestrator now counts a run only if its metrics and round history are finite, renames non-finite runs to
 `*.superseded` (kept for audit) and resolved error files to `*.error.resolved.txt`, and reruns them.
 HiME-2 and its ablations never hit this path (no NaN in any of their runs); the method, settings and
@@ -159,3 +162,45 @@ With 4 workers the N = 200 worlds exceeded the 20 GB WSL memory (kernel log: pyt
 which broke the process pool: only 6 confirmation and 7 replication N = 200 worlds were written, the rest left
 no file. The orchestrator now reports this through the manifest; N = 200 is run with one worker
 (`--Ns 200 --workers 1`, logs in `runs/logs/`).
+
+## Results at freeze-v1.1 (1 Dec 2026, WSL)
+Run with `bash scripts/study_all.sh 4` at `freeze-v1.1`, exit 0 (`runs/logs/study_all_v11.log`).
+- **Completeness:** confirmation 1,140/1,140 and replication 1,140/1,140 runs (19 arms x 3 N x 20 seeds); seven
+  sensitivity grids 380/380 each; 0 errors; no NaN or Infinity in any round history. Provenance names `58a2b4c`
+  (freeze-v1) or `8adc25b` (freeze-v1.1). Test rows were read only through the TestVault at a freeze tag.
+- **Paper:** `scripts/make_paper.py` regenerated `runs/paper/tables/{main,ablations,sensitivity,flag_split,all_runs}`
+  (CSV, Markdown, LaTeX) and the convergence, trade-off, flag-split, coverage and placement figures from 4,940 runs.
+- **Data:** `~/HiME-dataset/MANIFEST.sha256` is identical to the Hugging Face copy; 364 of 365 entries verify with 0
+  mismatches (`runs/logs/data_manifest_check.log`). Embeddings for all four encoders cover all 140,208 buildings,
+  with sha256 locks in `runs/embeddings/data_lock.json`.
+
+HiME-2 test AUPRC (mean +- 95% CI, 20 seeds):
+
+| Role | N = 50 | N = 100 | N = 200 |
+|---|---|---|---|
+| Confirmation | 0.320 +- 0.088 | 0.319 +- 0.087 | 0.324 +- 0.082 |
+| Replication | 0.330 +- 0.084 | 0.313 +- 0.082 | 0.314 +- 0.087 |
+
+Preregistered hypotheses (Holm-adjusted paired t-test on confirmation, same sign on replication;
+`runs/logs/headline_v11.log`):
+- **H1 not supported in general.** HiME-2 is significantly better than B6 (Sun et al.) and B11 (PmcmFL) at every N
+  in both roles, and than B10 and B12 at confirmation N = 50 only. It is not significantly better than B1-B5, B7-B9,
+  and never significantly worse than any baseline; B5 (HiCS-FL) and B8 are numerically ahead in some cells.
+- **H2 not supported.** No ablation is significantly worse than HiME-2 except the uniform sampler at confirmation
+  N = 200, which replication does not confirm.
+- **H3:** bytes and rounds to target are in the main table; B8 is not budget-matched, as preregistered.
+- **H4 supported descriptively:** HiME-2 AUPRC on flagged chips is about 0.20 against 0.31-0.34 on unflagged chips
+  in every role and N (reported, not tested).
+
+## Known limitations
+- The study's main claim (H1) holds only against B6 and B11; HiME-2 is statistically tied with most baselines.
+- Pre-event-looking imagery: 43,551 buildings in 171 blocks are flagged by the audit; they are kept with a flag
+  feature, and every arm is weaker on them.
+- No placement reaches the 70% coverage target at 123 dB; coverage is reported per run.
+- HiME-2 is sensitive to the local step size (tuning spread 0.14-0.33); eta_l0 = 0.5 is the smallest value tried.
+- The eleven assumptions above (design v1 Propositions 6, 7, section 9 and 10 not in hand) remain open.
+- Rounds to target, the placement map and the real-data theory checks were added after the freeze and are
+  exploratory; rounds to target is undefined for the joint-model arms B10-B12.
+- The dataset manifest's `chips/seamlessphoto/@tree` entry is a directory digest that `sha256sum` cannot check;
+  the chip index it covers verifies.
+- DINOv3 weights are gated on Hugging Face; a reviewer needs licence access (docs/REVIEWER.md).
