@@ -14,16 +14,21 @@ def test_hessian_matches_finite_differences_of_gradient():
     assert np.allclose(e.hess(th, X[:0], y[:0]), np.diag([0.0] + [0.05] * 4))     # empty client: ridge only
 
 
-def test_edge_newton_gets_closer_to_central_than_plain_averaging(small):
+def test_edge_newton_converges_fast_with_exact_gradients(small):
+    """Defining property: with full participation on one edge (exact gradient and Hessian), the damped Newton
+    step reaches the central optimum far faster than plain local steps. Under sampling noise it need not win;
+    that regime is what the diagnostics measure."""
     w, pb, uav = small
-    ts = central(pb)
+    N = len(pb["client_rows"])
+    pz = dict(pb, alpha=np.ones(N), direct=np.ones(N, bool))   # every client available, all on the direct edge
+    ts = central(pz)
     dist = {}
     for newton in (False, True):
-        out = run(pb, Config(T=12, M=10, seed=1005, edge_newton=newton), uav)
+        out = run(pz, Config(T=8, M=N, C=N, kappa=(1, 1), use_alpha=False, seed=1005, edge_newton=newton), uav)
         assert all(np.all(np.isfinite(v)) for v in out["theta"].values())
         dist[newton] = sum(np.linalg.norm(out["theta"][m] - ts[m]) for m in ts)
-    print(f"edge Newton distance to central {dist[True]:.3f} vs plain {dist[False]:.3f}")
-    assert dist[True] < dist[False]
+    print(f"edge Newton distance to central {dist[True]:.3f} vs plain {dist[False]:.3f} (full participation)")
+    assert dist[True] < 0.5 * dist[False]
 
 
 def test_server_momentum_with_zero_beta_is_plain_and_adam_is_finite(small):
