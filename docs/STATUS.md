@@ -208,3 +208,42 @@ Preregistered hypotheses (Holm-adjusted paired t-test on confirmation, same sign
 - The dataset manifest's `chips/seamlessphoto/@tree` entry is a directory digest that `sha256sum` cannot check;
   the chip index it covers verifies.
 - DINOv3 weights are gated on Hugging Face; a reviewer needs licence access (docs/REVIEWER.md).
+
+## v2 study: HiME-3 (1 Dec 2026, `freeze-v2` = `38c7d14`)
+Plan, diagnostics, adoption rule and full results: `docs/IMPROVE.md`; preregistration: `docs/PREREGISTRATION_V2.md`.
+- **Diagnostics** (development and tuning seeds, validation rows only, 22 of 24 configurations): HiME-2's step size
+  0.5 makes training diverge in some worlds; step 0.25 was the one change meeting the fixed rule (+0.050 +- 0.040);
+  the availability, coverage and group corrections were removed (z01: +0.025 +- 0.067). Server momentum and Adam,
+  an edge quasi-Newton step, change-detection features, a flag-aware stacker and an MLP head did not qualify.
+- **Grid:** confirmation2 and replication2, 20 arms x 3 N x 20 seeds each, 2,400 runs, manifests 100%, 0 errors,
+  0 non-finite; every run at `38c7d14` with an empty diff (`runs/logs/verify_v2.log`). Paper: `runs/paper_v2`.
+- **Outcome under the preregistered claim rule:**
+  - H1 supported: HiME-3 beats HiME-2 by 0.042 (confirmation2, Holm p = 0.0002) and 0.036 (replication2).
+  - H2: HiME-3 is better than B3, B4, B5, B6, B7, B9, B10, B11 and B12; not supported against B1, B2 (ties on
+    confirmation2, p = 0.056; significant on replication2 only) and B8 (tie, p = 0.69).
+  - H3: supported for UAV placement (static -0.011, p = 0.0004) and the step size (0.5: -0.023, p = 0.0001); not
+    supported for the importance sampler (uniform -0.000, design v1 +0.004, both ties); adding the corrections back
+    gives no increase.
+  - H4: HiME-3 is 0.011-0.012 below the centralized reference (v1 HiME-2: 0.048).
+  - H5: flagged chips 0.22-0.23 vs unflagged 0.35-0.36.
+
+### Deviations in v2
+- The edge Newton step was redesigned twice on the oracle-world test before any validation row was used
+  (docs/IMPROVE.md); it was not adopted.
+- Removing the corrections leaned on the v1 pooled ablations (test data, exploratory) as well as the z01 check on
+  validation rows; the v2 confirmation on fresh seeds is what tests it.
+- The release has splits and client partitions only for the v1 seeds; the v2 seeds' files were made by the dataset's
+  own tool into a locked overlay (`runs/data_v2`, `scripts/data_v2.sh`), the release untouched.
+- Every federated baseline uses step size 0.25 in v2 (v1: 0.5), so HiME-3 gains nothing from the step size alone.
+- `make_paper.py` prints "HiME-2 AUPRC" in its summary line for whichever reference arm is set; the v2 values are
+  HiME-3's. The tables name arms correctly. Left unchanged after the freeze.
+
+### v2 limitations
+- HiME-3's gain over HiME-2 is a step-size fix plus removing three corrections; its importance sampler shows no
+  benefit on fresh seeds, and it ties with B1, B2 and B8.
+- HiME-3 still sends 1.2-1.4x the bytes of B1 and B5 at N = 50 and 100 (gradient-norm probes); fewer than HiME-2.
+- The step size was chosen on 10 development and tuning seeds; per-cell (20-seed) tests remain underpowered, so the
+  pooled test carries the claims.
+- Flagged (pre-event-looking) chips remain much harder; the seismic expert adds little; the eleven design-v1
+  assumptions and the 70% coverage gap stand as in v1.
+- Gate D for v2 is not attempted and not self-awarded; `docs/REVIEWER.md` has the v2 steps.
