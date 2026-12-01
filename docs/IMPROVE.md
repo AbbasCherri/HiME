@@ -87,3 +87,16 @@ The v1 study found no benefit from the availability, coverage and group correcti
 off) on the same 10 seeds: they are removed unless z01 is worse than a02 with a paired 95% CI below 0. UAV placement
 is kept (it is HiME's design, not a correction). z01 is configuration 22 of the 24 allowed.
 
+
+z01 result (`runs/logs/diag_z01.log`): 0.353 validation AUPRC, z01 - a02 = +0.025 +- 0.067, so z01 is not worse and
+the three corrections are removed. 22 of the 24 allowed configurations were used.
+
+## HiME-3 and the v2 study
+- HiME-3 = HiME-2 with eta_l0 0.25 and `use_alpha`, `use_chi`, `correction` off (`hime/arms.py`).
+- v2 preregistration: `docs/PREREGISTRATION_V2.md`. Every federated baseline gets the same step size 0.25; HiME-2
+  keeps its frozen 0.5.
+- The release has splits and client partitions only for the v1 seeds. `scripts/data_v2.sh` made them for the v2 seeds
+  with the dataset's own tool into an overlay (`runs/data_v2`, 280 files, sha256 in `v2_lock.sha256`); the release is
+  unchanged (100 split and 450 client files before and after, `runs/logs/data_v2.log`).
+- All 15 test-runner steps pass at the v2 commit (`runs/test_logs/20261201-150747`); `freeze-v2` is set on it
+  (`38c7d14`) on a clean tree.
