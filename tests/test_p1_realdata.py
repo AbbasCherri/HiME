@@ -111,7 +111,11 @@ def test_P1_world_adapter(root):
     with pytest.raises(PermissionError):                      # v1 test seeds are retired
         D.world(100, 3000, eval_role="test", root=root)
     if D.TestVault([0]).frozen():                             # at the freeze-v2 commit the vault opens
-        assert D.world(100, 5000, eval_role="test", root=root)["test"].any()
+        from pathlib import Path
+        ov = Path("runs/data_v2")                             # v2 seeds live in the overlay (scripts/data_v2.sh)
+        if not (ov / "derived" / "splits" / "seed_5000.parquet").exists():
+            pytest.skip("Blocked: v2 overlay missing (run scripts/data_v2.sh)")
+        assert D.world(100, 5000, eval_role="test", root=ov)["test"].any()
     else:
         with pytest.raises(PermissionError):
             D.world(100, 5000, eval_role="test", root=root)

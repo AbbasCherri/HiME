@@ -140,6 +140,8 @@ def world(N, seed, eval_role="val", encoder="dinov2_vits14", emb_root=None, root
     """Build the dict that `pipeline.prepare` consumes. Only client rows (train, calib) and the evaluation
     rows are materialised. eval_role='val' for development/tuning; 'test' goes through the TestVault."""
     from .rng import stream
+    if eval_role == "test":                       # refuse before touching any file
+        TestVault(np.zeros(0, int)).rows(seed)
     root = root or data_root()
     b = buildings(root)
     sp = split(seed, root)
