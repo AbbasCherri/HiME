@@ -1,6 +1,6 @@
 # Baselines B1–B12: what each one reproduces, and the evidence
 
-Every check below lives in `tests/test_p8_baselines.py` (and `tests/test_p10_arms.py`). All of them passed on WSL on 30 Nov 2026, both on `main` and at the `freeze-v1` commit (runner log `runs/test_logs/20261130-130403`).
+Every check below lives in `tests/test_p8_baselines.py` (and `tests/test_p10_arms.py`). All of them passed on WSL on 30 Nov 2026 at `freeze-v1` (runner log `runs/test_logs/20261130-130403`) and again on 1 Dec 2026 at `freeze-v1.1`, with the zero-data regression test (`runs/test_logs/20261201-132508`).
 
 | Arm | Paper (docs/papers) | Reproduced result or defining property | WSL evidence |
 |---|---|---|---|
