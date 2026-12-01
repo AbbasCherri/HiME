@@ -18,10 +18,11 @@ from hime.arms import ARMS, run_arm
 from hime.provenance import config_hash, provenance
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--role", required=True, choices=["development", "tuning", "confirmation", "replication"])
+ap.add_argument("--role", required=True, choices=["development", "tuning", "confirmation", "replication",
+                                                  "confirmation2", "replication2"])
 ap.add_argument("--Ns", type=int, nargs="+", default=None)
 ap.add_argument("--seeds", type=int, nargs="+", default=None)
-ap.add_argument("--arms", nargs="+", default=list(ARMS))
+ap.add_argument("--arms", nargs="+", default=None, help="default: the study's arm list (all arms if none)")
 ap.add_argument("--workers", type=int, default=4)
 ap.add_argument("--study", default=str(study.STUDY))
 ap.add_argument("--out", default="runs/grid")
@@ -38,6 +39,8 @@ def overrides():
 
 
 S = study.load(a.study, **overrides())
+STUDY_ARMS = S.get("arms", [k for k in ARMS if not k.startswith("hime3") and k != "central"])   # v1 study: its 19 arms
+a.arms = a.arms or STUDY_ARMS
 TAG = "" if not a.set else "_" + "_".join(kv.replace("=", "").replace(".", "p") for kv in a.set)
 ROOT = Path(a.out) / (a.role + TAG)
 SEEDS = a.seeds or (S["seeds"][a.role] if a.role in S["seeds"] else [1000, 1001, 1002, 1003, 1004])
@@ -100,7 +103,7 @@ def job(N, seed):
 def manifest():
     """Always the role's whole preregistered grid (every arm, seed and N; sensitivity: the Ns given), so a
     partial call (one N, a few arms) can never report a partial grid as complete."""
-    ns, seeds, arms = (NS if a.set else S["Ns"]), S["seeds"].get(a.role, SEEDS), list(ARMS)
+    ns, seeds, arms = (NS if a.set else S["Ns"]), S["seeds"].get(a.role, SEEDS), list(STUDY_ARMS)
     exp = [(N, s, arm) for N in ns for s in seeds for arm in arms]
     have = [x for x in exp if valid(ROOT / str(x[0]) / str(x[1]), x[2])]
     err = sorted(str(p.relative_to(ROOT)) for p in ROOT.rglob("*.error.txt"))
