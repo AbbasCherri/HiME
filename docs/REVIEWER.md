@@ -23,3 +23,13 @@ bash scripts/study_all.sh 4                      # confirmation, replication, se
 - **Completeness:** every `runs/grid/*/manifest.json` should show 100%.
 - **Provenance:** every run JSON should name the `freeze-v1` or `freeze-v1.1` commit; the two give identical
   results wherever `freeze-v1` produced a finite run (docs/STATUS.md).
+
+## v2 (HiME-3)
+```
+git checkout freeze-v2
+bash scripts/run_tests.sh                        # every test layer must pass
+bash scripts/data_v2.sh                          # v2 seeds' splits and partitions into runs/data_v2 (locked)
+bash scripts/study_all_v2.sh 4                   # confirmation2, replication2, then runs/paper_v2
+```
+Compare `runs/paper_v2/tables/pooled.md` and `main.md` with the published v2 tables; every run JSON should name the
+`freeze-v2` commit and every `runs/grid_v2/*/manifest.json` should show 100%.
