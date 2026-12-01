@@ -15,7 +15,7 @@ Set `HIME_DATA=/path/to/release` to enable the real-data tests.
 | Gate | Status | Note |
 |---|---|---|
 | A engineering | Passed | All 14 runner steps pass on WSL at `freeze-v1.1`, real-data layer included (`runs/test_logs/20261201-132508/summary.txt`) |
-| B fidelity | Passed where applicable | Oracle-world tests for Props 1, 2, 3', 4', 9, 10, 11, Lemma 1', 7', 8, 9', Theorem 1, Theorem 2 (uncapped) pass; on real data `scripts/theory_real.py` passes 24 of 24 applicable checks, 4 stated not applicable (`runs/theory_real.json`) |
+| B fidelity | Passed | Applicable checks pass, non-applicable ones stated (GOAL.md section 5). Oracle-world tests for Props 1, 2, 3', 4', 9, 10, 11, Lemma 1', 7', 8, 9', Theorem 1, Theorem 2 (uncapped) pass; on real data `scripts/theory_real.py` passes 24 of 24 applicable checks, 4 stated not applicable (`runs/theory_real.json`) |
 | C reproduction | Passed | B1-B12 implemented from docs/papers, each with a passing defining-property test and a reproduced published result (`docs/BASELINES.md`); all run on the same worlds, budgets, bytes and CRN as HiME-2; every manifest 100% |
 | D independent | Not attempted | Reviewer package ready (`docs/REVIEWER.md`); passes only when someone else reproduces the main table. Never self-awarded |
 
