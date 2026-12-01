@@ -39,6 +39,11 @@ class Config:
     use_chi: bool = True
     seed: int = 0
     eval_every: int = 10
+    server_opt: str = "plain"        # plain | momentum | adam: server step on the global pseudo-gradient
+    server_lr: float = 1.0
+    server_beta: float = 0.9
+    edge_newton: bool = False        # HiME edges: damped Newton step from client gradients and Hessians
+    newton_cap: float = 5.0          # trust region on the Newton step norm
 
 
 def _draw(cfg, a, s, rng):
@@ -87,6 +92,9 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
         samp.B = cfg.M
     fau, prev_resp = (FedAU(N), None) if cfg.avail_weight == "fedau" else (None, None)
     hist, placements = [], []
+    vel = {m: np.zeros(E[m].dim) for m in names}              # server momentum / Adam first moment
+    sec = {m: np.zeros(E[m].dim) for m in names}              # Adam second moment
+    newton = cfg.edge_newton and samp is None
     for t in range(1, cfg.T + 1):
         if (t - 1) % Tp == 0:                                 # placement epoch
             nd = np.flatnonzero(~pb["direct"])
@@ -146,6 +154,7 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                     continue
                 base = th_e[m][j]
                 acc = np.zeros_like(base)
+                hac = np.zeros((len(base), len(base))) if newton else None
                 cache = {}
                 if zc is not None and len(S):                             # MTGC line 3 on the participants
                     part = np.unique(mem[S])
@@ -161,6 +170,12 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                         hw = np.full(len(S), W[m][j] / wt[k, mem[S]].sum())
                 for li, c in zip(S, hw):
                     i = mem[li]
+                    if newton:                                # gradient and Hessian at the edge model
+                        if i not in cache:
+                            cache[i] = (E[m].grad(base, Xc[m][i], yc[i]), E[m].hess(base, Xc[m][i], yc[i]))
+                        coef = wt[k, i] * c if wt[k, i] > 0 else 0.0
+                        acc += coef / ah[i] * cache[i][0]; hac += coef / ah[i] * cache[i][1]
+                        continue
                     if i not in cache:
                         lr = eta_l * (samp.lr_scale(i) if hasattr(samp, "lr_scale") else 1.0)
                         cache[i] = E[m].local_steps(base, Xc[m][i], yc[i], cfg.tau, lr,
@@ -172,6 +187,16 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                     else:
                         coef = W[m][j] / len(S) if samp is not None and samp.equal else 0.0
                     acc += coef / ah[i] * cache[i]
+                if newton:
+                    if cache:
+                        Hm = hac / W[m][j] + 1e-6 * np.eye(len(base))
+                        step = -np.linalg.lstsq(Hm, acc / W[m][j], rcond=None)[0]
+                        nrm = np.linalg.norm(step)
+                        step *= min(1.0, cfg.newton_cap / max(nrm, 1e-300))
+                    else:
+                        step = np.zeros_like(base)
+                    th_e[m][j] = E[m].project(base + cfg.eta_e * (step + yv[m][j]))
+                    continue
                 for i, v in cache.items():
                     upd.setdefault(i, []).append(v)
                 th_e[m][j] = E[m].project(base + cfg.eta_e * (acc / W[m][j] + yv[m][j]))
@@ -183,6 +208,8 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                 pid = {mem[li]: 1.0 / c for li, c in zip(S, hw)}  # draw prob (with-replacement: s p_i)
                 samp.update(np.array(ids), [np.concatenate(upd[i]) for i in ids], [pid[i] for i in ids], wt[0, ids])
             B["access_up"] += len(set(mem[S].tolist())) * sum(Pm.values())
+            if newton:                                        # upper triangle of each client Hessian
+                B["access_up"] += len(set(mem[S].tolist())) * sum(4 * E[m].dim * (E[m].dim + 1) // 2 for m in names)
         if samp is None:
             B["access_up"] += 4 * len(names) * len(U)           # gradient-norm probe (HiME-2 only)
         B["access_down"] += sum(Pm.values()) * len(np.unique(edge[reach]))
@@ -198,6 +225,14 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                     Db = (Wa[:, None] * D[act]).sum(0) / Wa.sum()
                     yv[m][act] += (Db - D[act]) / H[m]
                     rec[f"wy_{m}"] = float(np.abs((W[m][:, None] * yv[m]).sum(0)).max())
+                if cfg.server_opt == "momentum":
+                    vel[m] = cfg.server_beta * vel[m] + (new - theta[m])
+                    new = E[m].project(theta[m] + cfg.server_lr * vel[m])
+                elif cfg.server_opt == "adam":
+                    dlt = new - theta[m]
+                    vel[m] = cfg.server_beta * vel[m] + (1 - cfg.server_beta) * dlt
+                    sec[m] = 0.99 * sec[m] + 0.01 * dlt ** 2
+                    new = E[m].project(theta[m] + cfg.server_lr * vel[m] / (np.sqrt(sec[m]) + 1e-3))
                 theta[m] = new; th_e[m][:] = new; last[m] = new.copy(); H[m] = 0.0
                 if zc is not None:
                     zok[m][:] = False                         # line 3 again in the next global round
@@ -215,7 +250,9 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
     return dict(theta=final, history=hist, placements=placements, bytes=B, Tp=Tp, altitude=h, radius=rad)
 
 
-def evaluate(pb, theta, rows_cal=None, rows_test=None):
+def evaluate(pb, theta, rows_cal=None, rows_test=None, flag_stacker=False, min_pos=5):
+    """flag_stacker: separate stacker weights for flagged and unflagged chips (pooled fit where a group has
+    fewer than `min_pos` positives or negatives among the calibration rows)."""
     E, X, y, lp = pb["experts"], pb["X"], pb["y"], pb["logit_pi"]
     rc = pb["calib_rows"] if rows_cal is None else rows_cal
     rt = pb["test_rows"] if rows_test is None else rows_test
@@ -227,6 +264,13 @@ def evaluate(pb, theta, rows_cal=None, rows_test=None):
         z = stacker_logit(p, g["S"][rt], g["I"][rt], lp)
         out = dict(stacker=p.tolist(), auprc_S=average_precision(y[rt], g["S"][rt]),
                    auprc_I=average_precision(y[rt], g["I"][rt]))
+        fl = pb.get("flag")
+        if flag_stacker and fl is not None:
+            for grp in (True, False):
+                c, te = rc[(fl[rc] > 0) == grp], rt[(fl[rt] > 0) == grp]
+                if len(te) and min_pos <= y[c].sum() <= len(c) - min_pos:
+                    pg = fit_stacker(g["S"][c], g["I"][c], y[c], lp)
+                    z[(fl[rt] > 0) == grp] = stacker_logit(pg, g["S"][te], g["I"][te], lp)
     yt = y[rt]
     out.update(auprc=average_precision(yt, z), ece=ece(yt, 1 / (1 + np.exp(-z))), prevalence=float(yt.mean()))
     fl = pb.get("flag")
