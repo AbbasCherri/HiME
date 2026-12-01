@@ -100,3 +100,37 @@ the three corrections are removed. 22 of the 24 allowed configurations were used
   unchanged (100 split and 450 client files before and after, `runs/logs/data_v2.log`).
 - All 15 test-runner steps pass at the v2 commit (`runs/test_logs/20261201-150747`); `freeze-v2` is set on it
   (`38c7d14`) on a clean tree.
+
+## v2 outcome (1 Dec 2026, WSL, `freeze-v2` = `38c7d14`)
+`bash scripts/study_all_v2.sh 4` exited 0 (`runs/logs/study_all_v2.log`): confirmation2 1,200/1,200 and replication2
+1,200/1,200 runs, 0 errors, 0 non-finite; every run records commit `38c7d14` with an empty diff and no untracked files
+(`runs/logs/verify_v2.log`). The paper (`runs/paper_v2`) was regenerated from the 2,400 runs.
+
+HiME-3 test AUPRC (mean +- 95% CI, 20 seeds): confirmation2 0.359 +- 0.082 (N 50), 0.351 +- 0.086 (N 100),
+0.357 +- 0.084 (N 200); replication2 0.357 +- 0.082, 0.357 +- 0.084, 0.358 +- 0.084. Centralized reference 0.366-0.369.
+
+Pooled preregistered test, arm minus HiME-3 over 60 paired (N, seed), Holm within role:
+
+| Arm | confirmation2 delta +- CI (Holm p) | replication2 delta +- CI (Holm p) | Verdict under the claim rule |
+|---|---|---|---|
+| HiME-2 | -0.042 +- 0.017 (0.0002) | -0.036 +- 0.012 (<0.0001) | H1 supported |
+| B1 DELTA | -0.011 +- 0.008 (0.056) | -0.010 +- 0.006 (0.019) | not supported (tie on confirmation2) |
+| B2 K-Vib | -0.012 +- 0.009 (0.056) | -0.013 +- 0.007 (0.002) | not supported (tie on confirmation2) |
+| B3 FedAU | -0.020 +- 0.011 (0.003) | -0.021 +- 0.008 (0.0001) | HiME-3 better |
+| B4 Fed-CBS | -0.019 +- 0.010 (0.003) | -0.018 +- 0.007 (0.0002) | HiME-3 better |
+| B5 HiCS-FL | -0.014 +- 0.007 (0.003) | -0.015 +- 0.006 (0.0003) | HiME-3 better |
+| B6 Sun et al. | -0.074 +- 0.020 (<0.0001) | -0.055 +- 0.016 (<0.0001) | HiME-3 better |
+| B7 MTGC | -0.031 +- 0.011 (<0.0001) | -0.025 +- 0.011 (0.0003) | HiME-3 better |
+| B8 Zhagypar et al. | -0.005 +- 0.009 (0.69) | -0.005 +- 0.006 (0.15) | not supported (tie) |
+| B9 Khelf et al. | -0.042 +- 0.012 (<0.0001) | -0.040 +- 0.011 (<0.0001) | HiME-3 better |
+| B10 FedMultimodal | -0.024 +- 0.011 (0.0005) | -0.018 +- 0.008 (0.0008) | HiME-3 better |
+| B11 PmcmFL | -0.091 +- 0.017 (<0.0001) | -0.090 +- 0.016 (<0.0001) | HiME-3 better |
+| B12 FedLoGe | -0.024 +- 0.011 (0.0005) | -0.018 +- 0.008 (0.0008) | HiME-3 better |
+| uniform sampler | -0.000 +- 0.005 (0.91) | -0.005 +- 0.008 (0.37) | H3 not supported for the sampler |
+| design v1 sampler | +0.004 +- 0.005 (0.69) | +0.000 +- 0.004 (0.85) | H3 not supported for the sampler |
+| static UAVs | -0.011 +- 0.005 (0.0004) | -0.007 +- 0.006 (0.10) | H3 supported for placement |
+| step size 0.5 | -0.023 +- 0.009 (0.0001) | -0.037 +- 0.019 (0.002) | H3 supported for the step size |
+| corrections back on | -0.004 +- 0.008 (0.74) | -0.009 +- 0.008 (0.12) | no increase (as hypothesised) |
+| centralized reference | +0.012 +- 0.009 (0.056) | +0.011 +- 0.006 (0.003) | H4: gap 0.011-0.012 (v1: 0.048) |
+
+H5: HiME-3 AUPRC on flagged chips 0.22-0.23 against 0.35-0.36 on unflagged chips, in every role and N.
