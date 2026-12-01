@@ -1,4 +1,4 @@
-"""Every arm of the study: HiME-2, its ablations and baselines B1-B12, as engine overrides.
+"""Every arm of the studies: HiME-2, HiME-3 (v2), their ablations, baselines B1-B12 and a centralized reference.
 
 Baselines run inside the same hierarchy as HiME-2 with static k-means UAVs (none of them moves UAVs),
 without HiME's availability correction unless the method has its own (B3 FedAU, B8 known success
@@ -8,8 +8,17 @@ from .engine import Config, central, evaluate, run
 from .multimodal import fedloge_realign, joint_problem
 
 B = dict(placement="static", use_alpha=False, correction=False)
+# HiME-3 (docs/IMPROVE.md): HiME-2 with local step 0.25 and without the availability, coverage and group corrections
+H3 = dict(eta_l0=0.25, use_alpha=False, use_chi=False, correction=False)
 ARMS = {
-    "hime2": {},
+    "hime2": dict(eta_l0=0.5),                                   # the frozen HiME-2 step, explicit for v2
+    "hime3": H3,
+    "hime3_uniform": H3 | dict(sampler="uniform"),
+    "hime3_v1": H3 | dict(sampler="v1"),
+    "hime3_static": H3 | dict(placement="static"),
+    "hime3_eta05": H3 | dict(eta_l0=0.5),
+    "hime3_corr": H3 | dict(use_alpha=True, use_chi=True, correction=True),
+    "central": {},                                               # centralized reference (not federated)
     "hime2_uniform": dict(sampler="uniform"),
     "hime2_v1": dict(sampler="v1"),
     "hime2_static": dict(placement="static"),
@@ -49,6 +58,9 @@ def config(arm, base, N):
 
 
 def run_arm(arm, pb, w, uav0, base, N):
+    if arm == "central":                                         # pooled training rows, same stacker and test rows
+        th = central(pb)
+        return evaluate(pb, th), dict(theta=th, history=[], bytes=dict(access_down=0, access_up=0, backhaul=0), Tp=0)
     prob = problem(arm, pb, w)
     out = run(prob, config(arm, base, N), uav0, theta_star=central(prob))   # distance curves for figures
     th = dict(out["theta"])
