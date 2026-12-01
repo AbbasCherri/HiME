@@ -36,7 +36,7 @@ def load(path=STUDY, **over):
 
 
 def eval_role(seed):
-    return "test" if D.seed_role(seed) in ("confirmation", "replication") else "val"
+    return "test" if D.seed_role(seed) in D.TEST_ROLES else "val"
 
 
 def setup(N, seed, S, calib=None, **world_kw):
@@ -63,6 +63,7 @@ def setup(N, seed, S, calib=None, **world_kw):
     base = dict(T=S["T"], M=M, C=C, kappa=tuple(int(k) for k in kap), L=S["L"], seed=seed)
     if TUNED.exists():                                        # Phase 9 tuning result (HiME-2 hyperparameters)
         base.update(json.loads(TUNED.read_text())["best"])
+    base.update(S.get("base_over", {}))                       # study-wide overrides (v2: shared step size)
     info = dict(N=N, seed=seed, role=D.seed_role(seed), cell=cell, r=r, lam_I=lam_I, K=K, M=M, C=C, kappa=list(base["kappa"]),
                 radius_m=rad, altitude_m=h, coverage0=float(cov.mean()), clients=int(w["N"]))
     return w, pb, uav0, base, info
