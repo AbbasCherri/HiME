@@ -1,0 +1,69 @@
+{
+ "_comment": "G2 tuned settings (scripts/tune_v3.py, runs/tune_v3/best.json on WSL, tuning seeds 2000-2004, N=100, validation AUPRC, log runs/logs/tune_v3.log, 3 Dec 2026). HiME-3 variants inherit the HiME-3 setting.",
+ "best": {
+  "hime3": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "B1_delta": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "B2_kvib": {
+   "eta_l0": 0.25,
+   "tau": 2
+  },
+  "B3_fedau": {
+   "eta_l0": 0.1,
+   "tau": 2
+  },
+  "B4_fedcbs": {
+   "eta_l0": 0.05,
+   "tau": 2
+  },
+  "B5_hicsfl": {
+   "eta_l0": 0.05,
+   "tau": 1
+  },
+  "B6_corrdebias": {
+   "eta_l0": 0.05,
+   "tau": 1
+  },
+  "B7_mtgc": {
+   "eta_l0": 0.25,
+   "tau": 5
+  },
+  "B8_uavunbiased": {
+   "eta_l0": 0.05,
+   "tau": 5
+  },
+  "B9_khelf": {
+   "eta_l0": 0.25,
+   "tau": 2
+  },
+  "B10_fedmultimodal": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "B11_pmcmfl": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "hime3_uniform": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "hime3_lap": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "hime3_static": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "hime3_v1": {
+   "eta_l0": 0.1,
+   "tau": 1
+  }
+ }
+}

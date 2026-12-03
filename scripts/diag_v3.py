@@ -32,7 +32,7 @@ a = ap.parse_args()
 OUT = Path(a.out)
 assert all(D.seed_role(s) in ("development", "tuning") for s in SEEDS), "validation rows only"
 T = json.loads(Path(a.tuned).read_text())["best"]
-BASES = [k for k in T if k.startswith("B")]
+BASES = [k for k in T if k.startswith("B") and k != "B8_uavunbiased"]   # B8 is not budget-matched
 BEST = max(BASES, key=lambda k: T[k]["val_auprc"])
 OVER = {k: dict(eta_l0=v["eta_l0"], tau=v["tau"]) for k, v in T.items()}
 for v in ("hime3_uniform", "hime3_lap", "hime3_static", "hime3_v1"):

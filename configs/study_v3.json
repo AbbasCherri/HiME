@@ -12,12 +12,154 @@
  "T": 100,
  "track": true,
  "eval_every": 5,
- "Ns": [50, 100, 200],
- "arms": ["hime3", "hime3_lap", "hime3_uniform", "hime3_static", "hime3_v1", "B1_delta", "B2_kvib", "B3_fedau", "B4_fedcbs", "B5_hicsfl", "B6_corrdebias", "B7_mtgc", "B8_uavunbiased", "B9_khelf", "B10_fedmultimodal", "B11_pmcmfl", "central"],
+ "Ns": [
+  50,
+  100,
+  200
+ ],
+ "arms": [
+  "hime3",
+  "hime3_lap",
+  "hime3_uniform",
+  "hime3_static",
+  "hime3_v1",
+  "B1_delta",
+  "B2_kvib",
+  "B3_fedau",
+  "B4_fedcbs",
+  "B5_hicsfl",
+  "B6_corrdebias",
+  "B7_mtgc",
+  "B8_uavunbiased",
+  "B9_khelf",
+  "B10_fedmultimodal",
+  "B11_pmcmfl",
+  "central"
+ ],
  "seeds": {
-  "development": [1000, 1001, 1002, 1003, 1004],
-  "tuning": [2000, 2001, 2002, 2003, 2004],
-  "confirmation3": [7000, 7001, 7002, 7003, 7004, 7005, 7006, 7007, 7008, 7009, 7010, 7011, 7012, 7013, 7014, 7015, 7016, 7017, 7018, 7019],
-  "replication3": [8000, 8001, 8002, 8003, 8004, 8005, 8006, 8007, 8008, 8009, 8010, 8011, 8012, 8013, 8014, 8015, 8016, 8017, 8018, 8019]
+  "development": [
+   1000,
+   1001,
+   1002,
+   1003,
+   1004
+  ],
+  "tuning": [
+   2000,
+   2001,
+   2002,
+   2003,
+   2004
+  ],
+  "confirmation3": [
+   7000,
+   7001,
+   7002,
+   7003,
+   7004,
+   7005,
+   7006,
+   7007,
+   7008,
+   7009,
+   7010,
+   7011,
+   7012,
+   7013,
+   7014,
+   7015,
+   7016,
+   7017,
+   7018,
+   7019
+  ],
+  "replication3": [
+   8000,
+   8001,
+   8002,
+   8003,
+   8004,
+   8005,
+   8006,
+   8007,
+   8008,
+   8009,
+   8010,
+   8011,
+   8012,
+   8013,
+   8014,
+   8015,
+   8016,
+   8017,
+   8018,
+   8019
+  ]
+ },
+ "arm_over": {
+  "hime3": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "B1_delta": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "B2_kvib": {
+   "eta_l0": 0.25,
+   "tau": 2
+  },
+  "B3_fedau": {
+   "eta_l0": 0.1,
+   "tau": 2
+  },
+  "B4_fedcbs": {
+   "eta_l0": 0.05,
+   "tau": 2
+  },
+  "B5_hicsfl": {
+   "eta_l0": 0.05,
+   "tau": 1
+  },
+  "B6_corrdebias": {
+   "eta_l0": 0.05,
+   "tau": 1
+  },
+  "B7_mtgc": {
+   "eta_l0": 0.25,
+   "tau": 5
+  },
+  "B8_uavunbiased": {
+   "eta_l0": 0.05,
+   "tau": 5
+  },
+  "B9_khelf": {
+   "eta_l0": 0.25,
+   "tau": 2
+  },
+  "B10_fedmultimodal": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "B11_pmcmfl": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "hime3_uniform": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "hime3_lap": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "hime3_static": {
+   "eta_l0": 0.1,
+   "tau": 1
+  },
+  "hime3_v1": {
+   "eta_l0": 0.1,
+   "tau": 1
+  }
  }
 }
