@@ -76,7 +76,8 @@ def setup(N, seed, S, calib=None, **world_kw):
             base[k] = S[k]
     if S.get("Tmax") and S.get("byte_budget"):
         base["T"] = S["Tmax"]
-    base["arm_over"] = S.get("arm_over", {})                  # per-arm tuned settings (v3, configs/tuned_v3.json)
+    if S.get("arm_over"):                                     # per-arm tuned settings (v3); hime.arms.config pops them
+        base["arm_over"] = S["arm_over"]
     info = dict(N=N, seed=seed, role=D.seed_role(seed), cell=cell, r=r, lam_I=lam_I, K=K, M=M, C=C, kappa=list(base["kappa"]),
                 radius_m=rad, altitude_m=h, coverage0=float(cov.mean()), clients=int(w["N"]))
     return w, pb, uav0, base, info
