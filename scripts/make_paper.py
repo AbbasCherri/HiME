@@ -81,8 +81,8 @@ def load():
                          auprc=m["auprc"], ece=m.get("ece", np.nan), prevalence=m["prevalence"],
                          auprc_flagged=m.get("auprc_flagged", np.nan), auprc_unflagged=m.get("auprc_unflagged", np.nan),
                          mbytes=sum(r["bytes"].values()) / 1e6, K=inf["K"], M=inf["M"], coverage0=inf["coverage0"],
-                         T=r["provenance"].get("study", {}).get("T", 100), energy_kj=r.get("energy_j", np.nan) / 1e3,
-                         minutes=r.get("minutes", np.nan), commit=r["provenance"].get("commit", "")))
+                         T=r["provenance"].get("study", {}).get("T", 100), energy_kj=(r.get("energy_j") or np.nan) / 1e3,
+                         minutes=r.get("minutes") or np.nan, commit=r["provenance"].get("commit", "")))
     return rounds_to_target(merge_b12(pd.DataFrame(rows)), curves)
 
 
