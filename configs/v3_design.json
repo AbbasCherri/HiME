@@ -1,0 +1,36 @@
+{
+ "_comment": "Fixed before freeze-v3 (docs/PREREGISTRATION_V3.md section 7). Strings are orchestrator --set values.",
+ "best_baseline": "B3_fedau",
+ "regimes": {
+  "sparse": "pos_keep=0.25",
+  "tight": "m_mult=0.4"
+ },
+ "g6_conditions": {
+  "img_missing": "img_missing=0.5",
+  "img_noise": "img_noise=1.0"
+ },
+ "axes": [
+  "L=117.0",
+  "L=126.0",
+  "kmax=20",
+  "kmax=60",
+  "alpha_mult=0.6",
+  "bh_frac=0.1",
+  "bh_frac=1.0",
+  "dropout=0.2",
+  "dropout=0.4",
+  "straggler=0.3",
+  "k_mult=0.5",
+  "k_mult=2.0",
+  "env=urban"
+ ],
+ "axes_n200": [
+  "L=117.0",
+  "L=126.0",
+  "kmax=20",
+  "kmax=60",
+  "alpha_mult=0.6",
+  "bh_frac=0.1",
+  "bh_frac=1.0"
+ ]
+}

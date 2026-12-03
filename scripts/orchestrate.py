@@ -37,7 +37,10 @@ def overrides():
     o = {}
     for kv in a.set:
         k, v = kv.split("=", 1)
-        o[k] = json.loads(v)
+        try:
+            o[k] = json.loads(v)
+        except ValueError:                                   # bare string such as env=urban
+            o[k] = v
     return o
 
 

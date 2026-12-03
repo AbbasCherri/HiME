@@ -260,3 +260,17 @@ bootstrap CIs, ICC); the preregistered pooled test is kept as a secondary result
 - The `make_paper.py` summary line now prints the reference arm's name (post-freeze label fix, no number changed).
 - Decision recorded before v3 results: the prescribed step-6 tuning grid (12 settings x 12 federated arms) is part of
   the study, not a diagnostic; the 30-config cap covers the exploratory diagnostics of steps 6 (extra probing), 10, 11.
+
+## v3 study: build and preregistration (3 Dec 2026)
+Preregistration: `docs/PREREGISTRATION_V3.md`; design lists `configs/v3_design.json`; tuned settings `configs/tuned_v3.json`.
+| Step | Status |
+|---|---|
+| G1 seed-level statistics (v2 reanalysis) | Done (`scripts/regen_v2.sh`). Rounds to target: definition done, undefined for v2 (no per-round AUPRC saved), defined from v3 |
+| G2 fair tuning | Done: 12-setting grid for HiME-3 and B1-B11, 720 runs on tuning seeds (`runs/logs/tune_v3.log`) |
+| G2 byte matching | Done: `byte_budget`, per-round AUPRC/bytes curves, `--byte-ref` equal-bytes runs |
+| G3 robustness axes | Built: v1 seven axes, dropout 0.2/0.4, stragglers, UAV count x0.5/x2, urban channel |
+| G9 energy model | Done: `hime/energy.py`, `docs/ENERGY.md` (propulsion from Zeng et al. 2019; radio parameters assumed) |
+| G5 regimes and Option B | Done: regimes sparse positives and tight budget, `hime3_lap` (18 of 30 diagnostic configurations used) |
+| G6 multimodal | Seismic extension not available (release has no distance-to-fault or site-amplification column); imagery conditions img_missing and img_noise built, pass rule fixed in the preregistration |
+| Overlay for 7000-7019 and 8000-8019 | Done on WSL (`runs/data_v3`, `v3_lock.sha256`); release untouched |
+| Compute check | Done: about 18,000 runs, under two days; no trims |
