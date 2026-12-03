@@ -349,3 +349,18 @@ Outcomes: G5 pass, G6 fail, framing **method paper** (preregistered rule). Pendi
 - **Manifests of the seven v1 axes** now cover N = 100 and N = 200 (680/680, 0 errors each): each orchestrator call was repeated with
   `--Ns 100 200`; every run was already valid, so nothing executed and no run changed.
 - The WSL shell stranded at a `>` prompt once (an unencoded `~`); the tab was closed. Review windows and a stray copy of a figure were removed.
+
+## Deviations and limitations ledger for goal v3 (3 Dec 2026, final)
+- **Step 11, seismic features: logged deviation, not built.** The goal asks for them "if the data has them". Checked on WSL:
+  `derived/buildings.parquet` columns are building_id, lat, lon, x_m, y_m, MMI_original, MMI_shape, PGA, PGV, SA_0_3, SA_1_0, SA_3_0, label
+  fields, y_collapse, has_pre, G (a string, not numeric), chip fields and block/fold ids. Ground-motion intensity is already the seismic
+  expert's input; there is no distance-to-fault and no site-amplification column, and none was invented. The imagery-degradation half of
+  step 11 is built, tested and preregistered. Status: Done with this deviation.
+- **Two inert robustness axes (`kmax=20`, `kmax=60`):** they feed only the fallback K calibration, so their P4 rows are identical to the default
+  (verified, `scripts/check_v3_runs.py`). They stay in the preregistered list and the record as run; no claim uses them. Status: limitation, no fix
+  (the other eleven axes are informative).
+- **Step 21, clean-clone rerun: Done with a limitation.** The clone came from the local checkout `~/HiME` and used its `.venv`, not a fresh
+  clone of the remote with `uv sync`; `uv.lock` is gitignored, so the environment is not pinned by the repository. A reviewer should run
+  `uv sync` from the tag and compare against `runs/analysis_v3/*.md`; the saved tables regenerate bit-identical from the saved runs in the
+  existing environment. Committing `uv.lock` is left to the user (it would change the tree after `freeze-v3` and cannot be made on WSL).
+- **Pending, by design:** the Hugging Face / Zenodo upload (needs the user's yes for the exact list in `docs/UPLOAD_PENDING.md`) and Gate D.
