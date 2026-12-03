@@ -280,3 +280,9 @@ Preregistration: `docs/PREREGISTRATION_V3.md`; design lists `configs/v3_design.j
   applicable, `runs/logs/theory_real_v3.log`). Defaults are unchanged by construction (tracking is RNG-neutral and
   dropout 0, straggler 0 and label_aware 0 reproduce the old runs exactly, tested).
 - `freeze-v3` is set on the commit that carries this line; every v3 test row is read only after it.
+
+## v3 run in progress (3 Dec 2026)
+`bash scripts/study_all_v3.sh 4` started on WSL at `freeze-v3` (log `runs/logs/study_all_v3.log`; resumable, rerun it to continue).
+The WSL tree must stay at `freeze-v3` until it finishes. Afterwards: `scripts/verify_v3.py`, `scripts/analyze_v3.py` (outcomes
+copied here without reinterpretation), `scripts/analyze_v3b.py`, `scripts/theory_real.py --stability` (from `main`), the
+figure check in `docs/REVIEWER.md`, the clean-clone rerun and the Hugging Face / DOI preparation.
