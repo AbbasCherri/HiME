@@ -245,10 +245,8 @@ def figures(df):
             ax.scatter(h.mbytes, h.auprc)
             for arm, r in h.iterrows():
                 ax.annotate(arm, (r.mbytes, r.auprc), fontsize=6)
-            ax.set_xscale("log"); ax.set_xlabel("total bytes (MB)"); ax.set_ylabel("AUPRC")
-            ax.xaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%.1f"))
-            ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
-            ax.xaxis.set_major_locator(matplotlib.ticker.LogLocator(numticks=5))
+            ax.set_xlabel("total bytes (MB)"); ax.set_ylabel("AUPRC")   # linear: the byte range is narrow, log ticks vanish
+            ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(6))
             ax.set_title(f"{setting}, N={N}: AUPRC vs communication")
             fig.tight_layout(); fig.savefig(OUT / "figures" / f"tradeoff_{setting}_N{N}.png", dpi=200); plt.close(fig)
             pareto = {}                                           # AUPRC against cumulative bytes (tracked runs, v3)
