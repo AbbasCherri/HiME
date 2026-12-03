@@ -10,6 +10,7 @@ import matplotlib.pyplot as plt
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--paper", default="runs/paper_v3")
+ap.add_argument("--tag", default="", help="file name suffix; the image viewer caches by name")
 a = ap.parse_args()
 figs = sorted((Path(a.paper) / "figures").glob("*.png"))
 out = Path(a.paper) / "review"
@@ -20,7 +21,7 @@ for k in range(0, len(figs), 4):
         ax.axis("off")
     for ax, f in zip(axs.ravel(), figs[k:k + 4]):
         ax.imshow(mpimg.imread(f)); ax.set_title(f.name, fontsize=11)
-    fig.tight_layout(); fig.savefig(out / f"sheet_{k // 4 + 1}.png", dpi=110); plt.close(fig)
+    fig.tight_layout(); fig.savefig(out / f"sheet{a.tag}_{k // 4 + 1}.png", dpi=110); plt.close(fig)
 print(f"{len(figs)} figures, {(len(figs) + 3) // 4} sheets in {out}")
 for f in figs:
     print(f.name)
