@@ -323,3 +323,9 @@ placement carries the clearest component effect.
   0.07, Spearman between log(eta/eta*) and log distance ratio -0.17. The bound is far too conservative: the local step decays as
   (1 + t/10)^-1/2, the edge average damps client updates, and H(0) overstates curvature at the data's operating point. The divergence of
   HiME-2 at eta 0.5 is not predicted by this threshold; it is left as an unexplained observation, and `docs/THEORY_V3.md` records the test.
+
+## Phase 4 reproducibility (3 Dec 2026)
+- Figure check logged in `docs/REVIEWER.md` (fixes: coverage axis, tradeoff ticks, missing Pareto figure added; make_paper also crashed on
+  the `central` runs' empty energy field, fixed; these are changes to the analysis script after the freeze, no run or number changed).
+- The seed-level v2 and v3 steps are in `docs/REVIEWER.md`. A stray `~` typed without encoding stranded one WSL shell; the tab was closed
+  and a new one opened with history off.
