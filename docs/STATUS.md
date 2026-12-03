@@ -219,7 +219,7 @@ Plan, diagnostics, adoption rule and full results: `docs/IMPROVE.md`; preregistr
   0 non-finite; every run at `38c7d14` with an empty diff (`runs/logs/verify_v2.log`). Paper: `runs/paper_v2`.
 - **Outcome under the preregistered claim rule:**
   - H1 supported: HiME-3 beats HiME-2 by 0.042 (confirmation2, Holm p = 0.0002) and 0.036 (replication2).
-  - H2: HiME-3 is better than B3, B4, B5, B6, B7, B9, B10, B11 and B12; not supported against B1, B2 (ties on
+  - H2 (pooled test; see the seed-level correction below): HiME-3 is better than B3, B4, B5, B6, B7, B9, B10, B11 and B12; not supported against B1, B2 (ties on
     confirmation2, p = 0.056; significant on replication2 only) and B8 (tie, p = 0.69).
   - H3: supported for UAV placement (static -0.011, p = 0.0004) and the step size (0.5: -0.023, p = 0.0001); not
     supported for the importance sampler (uniform -0.000, design v1 +0.004, both ties); adding the corrections back
@@ -247,3 +247,16 @@ Plan, diagnostics, adoption rule and full results: `docs/IMPROVE.md`; preregistr
 - Flagged (pre-event-looking) chips remain much harder; the seismic expert adds little; the eleven design-v1
   assumptions and the 70% coverage gap stand as in v1.
 - Gate D for v2 is not attempted and not self-awarded; `docs/REVIEWER.md` has the v2 steps.
+
+### Seed-level reanalysis of v2 (3 Dec 2026, deviation)
+The seed is the unit of replication, so the primary v2 analysis is now the seed-level paired test (Holm within role,
+bootstrap CIs, ICC); the preregistered pooled test is kept as a secondary result. Details: `docs/IMPROVE.md`.
+- **B5 (HiCS-FL) is a tie on confirmation2** (-0.014, Holm p = 0.066), not a win; it is beaten on replication2 (p = 0.010).
+  B1, B2 and B8 are ties on confirmation2 as well; the pooled claim "HiME-3 better than B5" is withdrawn.
+- On replication2 the static-UAV H3 effect is no longer significant (p = 0.182); the step-size effect is.
+- B12 is merged into B10 (identical AUPRC in every world, binary-head realignment is a no-op). Rounds to target now
+  means the first round at which AUPRC reaches 95% of the centralized AUPRC (never = T); it is undefined for v2 because
+  no per-round AUPRC was saved.
+- The `make_paper.py` summary line now prints the reference arm's name (post-freeze label fix, no number changed).
+- Decision recorded before v3 results: the prescribed step-6 tuning grid (12 settings x 12 federated arms) is part of
+  the study, not a diagnostic; the 30-config cap covers the exploratory diagnostics of steps 6 (extra probing), 10, 11.
