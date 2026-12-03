@@ -26,6 +26,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--N", type=int, default=100)
 ap.add_argument("--seed", type=int, default=1000)
 ap.add_argument("--out", default="runs/theory_real.json")
+ap.add_argument("--stability", action="store_true", help="G7: step-size stability threshold vs observed divergence")
+ap.add_argument("--stability-seeds", type=int, nargs="+", default=[1000, 1001, 1002, 1003, 1004])
 a = ap.parse_args()
 assert D.seed_role(a.seed) in ("development", "tuning"), "theory checks use validation rows only"
 
@@ -207,6 +209,38 @@ if files:
     check("P10_zero_sum_saved_hime2_runs", max(wys, default=0.0) < 1e-8, runs=len(files), max_abs_sum_Wy=f"{max(wys, default=0.0):.1e}")
     RES["evidence_hime2_distance_falls"] = dict(passed=None, share=float(np.mean(fell)), runs=len(fell))
     print(f"EVIDENCE HiME-2 final distance below first evaluation in {np.mean(fell):.3f} of {len(fell)} saved runs")
+
+# G7: step-size stability threshold. Local GD on a client loss of smoothness L_i is stable for lr < 2 / L_i. The largest
+# local step of a run is eta_l0 (round 1, then it decays), so the derived threshold is eta* = 2 / max_i lambda_max(H_i(0)),
+# the largest client Hessian eigenvalue at theta = 0, per expert; the world's threshold is the smaller of the two.
+# Prediction under test: a run with eta_l0 > eta* diverges (its summed distance to the central optimum fails to fall).
+# Evidence only; the result is recorded whether it matches or not (docs/STATUS.md).
+if a.stability:
+    from scipy import stats
+    rec = []
+    for sd in a.stability_seeds:
+        assert D.seed_role(sd) in ("development", "tuning")
+        w2, pb2, u2, b2, _ = study.setup(a.N, sd, S, calib)
+        E2 = pb2["experts"]
+        Lm = {m: max(float(np.linalg.eigvalsh(E2[m].hess(np.zeros(E2[m].dim), pb2["X"][m][r], pb2["y"][r]))[-1])
+                     for r in pb2["client_rows"] if len(r)) for m in E2}
+        eta_star = 2.0 / max(Lm.values())
+        ts = central(pb2)
+        for eta in (0.5, 0.25, 0.1):
+            o = run(pb2, Config(**{**b2, "eta_l0": eta, "tau": 5}), u2, theta_star=ts)
+            h = [r for r in o["history"] if any(k.startswith("dist_") for k in r)]
+            dd = [sum(v for k, v in r.items() if k.startswith("dist_")) for r in h]
+            ratio = dd[-1] / dd[0] if np.all(np.isfinite(dd)) else np.inf
+            rec.append(dict(seed=sd, eta=eta, eta_star=eta_star, L=Lm, ratio=ratio, diverged=bool(ratio >= 1.0)))
+            print(f"stability seed {sd} eta {eta}: eta* {eta_star:.3f} L {Lm['S']:.2f}/{Lm['I']:.2f} dist ratio {ratio:.3f}", flush=True)
+    pred = np.array([r["eta"] > r["eta_star"] for r in rec]); obs = np.array([r["diverged"] for r in rec])
+    lr = np.log([r["eta"] / r["eta_star"] for r in rec]); lo = np.log(np.minimum([r["ratio"] for r in rec], 1e6))
+    rho = stats.spearmanr(lr, lo)
+    RES["evidence_G7_step_size_threshold"] = dict(passed=None, runs=len(rec), accuracy=float((pred == obs).mean()),
+                                                 predicted_unstable=int(pred.sum()), observed_diverged=int(obs.sum()),
+                                                 spearman=float(rho.statistic), rows=rec)
+    print(f"EVIDENCE G7 threshold: accuracy {(pred == obs).mean():.2f} over {len(rec)} runs (predicted unstable {pred.sum()}, "
+          f"observed diverged {obs.sum()}), Spearman(log eta/eta*, log dist ratio) {rho.statistic:.2f}")
 for k, v in NA.items():
     print(f"N/A {k}: {v}")
 Path(a.out).parent.mkdir(parents=True, exist_ok=True)
