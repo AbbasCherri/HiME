@@ -6,3 +6,4 @@ data/
 .pytest_cache/
 docs/papers/*.pdf
 uv.lock
+graphify-out/
