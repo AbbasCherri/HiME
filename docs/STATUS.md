@@ -309,3 +309,17 @@ when written.) Preregistered analysis (`scripts/analyze_v3.py`, as written, run 
 Caveats stated, not used to change the outcome: the G5 rule compares HiME-3 with the best tuned baseline, so the passing cells also
 hold in the default setting where P5 shows the importance sampler itself adds at most 0.003 (significant in one role); the UAV
 placement carries the clearest component effect.
+
+## G10 understanding and G7 stability check (3 Dec 2026, WSL, from `main`; exploratory, no claim rests on them)
+- **Worst worlds** (`runs/logs/analyze_v3b.log`): HiME-3 trails B3 in 10 of the 120 default worlds, by 0.0025 to 0.0230 AUPRC (worst:
+  confirmation3 N = 50 seed 7004, -0.023; the worst ten have prevalence 0.0255-0.0274 except one at 0.062, and initial UAV coverage 0.46-0.60).
+- **Regression of the gain (HiME-3 minus B3) on standardized covariates**, seed-clustered SE, 120 worlds: mean gain +0.0154 (t 10.9);
+  prevalence -0.048 (t -2.8); image gap (unflagged minus flagged centralized AUPRC) +0.068 (t 2.5); difficulty (centralized AUPRC)
+  -0.022 (t -2.0); UAV coverage -0.003 (t -1.8); N -0.0015 (t -1.0). Client heterogeneity and image coverage are not stored in saved runs;
+  the image gap and UAV coverage stand in for them.
+- **G7 step-size threshold does not match** (`runs/logs/theory_stability.log`, development seeds 1000-1004, N = 100, eta_l0 in {0.5, 0.25, 0.1}):
+  the derived eta* = 2 / max_i lambda_max(H_i(0)) is 0.036-0.079 (largest client Hessian eigenvalue 20-56), so it predicts all 15 runs
+  unstable; one diverged (seed 1004, eta 0.5, distance ratio 1.19, the world with the smallest eta* = 0.036). Prediction accuracy
+  0.07, Spearman between log(eta/eta*) and log distance ratio -0.17. The bound is far too conservative: the local step decays as
+  (1 + t/10)^-1/2, the edge average damps client updates, and H(0) overstates curvature at the data's operating point. The divergence of
+  HiME-2 at eta 0.5 is not predicted by this threshold; it is left as an unexplained observation, and `docs/THEORY_V3.md` records the test.
