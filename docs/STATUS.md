@@ -329,3 +329,12 @@ placement carries the clearest component effect.
   the `central` runs' empty energy field, fixed; these are changes to the analysis script after the freeze, no run or number changed).
 - The seed-level v2 and v3 steps are in `docs/REVIEWER.md`. A stray `~` typed without encoding stranded one WSL shell; the tab was closed
   and a new one opened with history off.
+- Clean-clone rerun (WSL, fresh `git clone`, main at `7124de4`): `scripts/make_paper.py --grid runs/grid_v3` wrote 19 table files,
+  `diff -r` against `runs/paper_v3/tables` reported them bit-identical; the clone was deleted.
+- Upload package prepared and listed in `docs/UPLOAD_PENDING.md` (v2 and v3 overlays with lock hashes, results archives); nothing uploaded.
+  Gate D: awaiting an external reproducer.
+
+## Goal v3 step ledger (3 Dec 2026)
+All of steps 1-22 are Done except: step 11 seismic features **not available** in the release (no distance-to-fault or
+site-amplification column; the missing/degraded-imagery condition is built and tested); step 13 needed no trims. No step is Blocked.
+Outcomes: G5 pass, G6 fail, framing **method paper** (preregistered rule). Pending user actions: the upload, Gate D.
