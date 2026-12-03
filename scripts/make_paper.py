@@ -233,6 +233,7 @@ def save(t, name):
 
 def figures(df):
     import matplotlib
+    import matplotlib.ticker
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     main = [s for s in df.setting.unique() if s in MAIN]
@@ -245,8 +246,26 @@ def figures(df):
             for arm, r in h.iterrows():
                 ax.annotate(arm, (r.mbytes, r.auprc), fontsize=6)
             ax.set_xscale("log"); ax.set_xlabel("total bytes (MB)"); ax.set_ylabel("AUPRC")
+            ax.xaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%.1f"))
+            ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+            ax.xaxis.set_major_locator(matplotlib.ticker.LogLocator(numticks=5))
             ax.set_title(f"{setting}, N={N}: AUPRC vs communication")
             fig.tight_layout(); fig.savefig(OUT / "figures" / f"tradeoff_{setting}_N{N}.png", dpi=200); plt.close(fig)
+            pareto = {}                                           # AUPRC against cumulative bytes (tracked runs, v3)
+            for f in (G / setting / str(N)).glob("*/*.rounds.json"):
+                arm = f.name[:-len(".rounds.json")]
+                pts = [(r["cum_bytes"] / 1e6, r["auprc"]) for r in json.loads(f.read_text()) if "auprc" in r and "cum_bytes" in r]
+                if pts and arm != "central":
+                    pareto.setdefault(arm, []).append(pts)
+            if pareto:
+                fig, ax = plt.subplots(figsize=(6.5, 4.5))
+                for arm, cs in sorted(pareto.items()):
+                    n = min(len(c) for c in cs)
+                    ax.plot(np.mean([[c[i][0] for i in range(n)] for c in cs], 0),
+                            np.mean([[c[i][1] for i in range(n)] for c in cs], 0), label=arm, lw=1, marker=".", ms=3)
+                ax.set_xlabel("cumulative bytes (MB)"); ax.set_ylabel("test AUPRC (mean over seeds)")
+                ax.set_title(f"{setting}, N={N}: AUPRC against bytes"); ax.legend(fontsize=5, ncol=2)
+                fig.tight_layout(); fig.savefig(OUT / "figures" / f"pareto_{setting}_N{N}.png", dpi=200); plt.close(fig)
             curves = {}
             for f in (G / setting / str(N)).glob("*/*.rounds.json"):
                 arm = f.name[:-len(".rounds.json")]
@@ -272,6 +291,7 @@ def figures(df):
     if len(cov):
         fig, ax = plt.subplots(figsize=(5, 3.5))
         ax.plot(cov.index, cov.coverage0, marker="o"); ax.set_xlabel("N"); ax.set_ylabel("initial UAV coverage")
+        ax.set_ylim(0, 1)
         fig.tight_layout(); fig.savefig(OUT / "figures" / "coverage_by_N.png", dpi=200); plt.close(fig)
 
 
