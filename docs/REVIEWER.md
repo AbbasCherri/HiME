@@ -60,5 +60,5 @@ Tuning and diagnostics, which read validation rows only, are `scripts/tune_v3.py
 |---|---|
 | `convergence_*` (6), `flagsplit_*` (6), `placement_N100_seed1000` | Pass: axes, titles and legends present and readable (legends small) |
 | `coverage_by_N` | Fixed: the y axis ran 0.524-0.545 and exaggerated a 0.02 change; now 0-1. Pass |
-| `tradeoff_*` (6) | Fixed twice: crowded log-axis tick labels, then the labels vanished; now a linear bytes axis. Pass (a few labels in the top cluster overlap; `central` plots at 0 MB by design) |
-| `pareto_*` (6) | Added (the AUPRC-against-bytes curve per arm was missing); `pareto_confirmation3_N100` checked, readable, legend small. The other five share the code path and were not individually opened |
+| `tradeoff_*` (6) | Fixed twice: crowded log-axis tick labels, then the labels vanished; now a linear bytes axis. All six re-opened from freshly named sheets (`sheetr2_*`; the image viewer caches by file name): pass (a few labels in the top cluster overlap; `central` plots at 0 MB by design) |
+| `pareto_*` (6) | Added (the AUPRC-against-bytes curve per arm was missing). All six opened from fresh sheets: pass (axes labelled, curves readable, legends small) |

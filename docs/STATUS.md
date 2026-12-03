@@ -329,7 +329,7 @@ placement carries the clearest component effect.
   the `central` runs' empty energy field, fixed; these are changes to the analysis script after the freeze, no run or number changed).
 - The seed-level v2 and v3 steps are in `docs/REVIEWER.md`. A stray `~` typed without encoding stranded one WSL shell; the tab was closed
   and a new one opened with history off.
-- Clean-clone rerun (WSL, fresh `git clone`, main at `7124de4`): `scripts/make_paper.py --grid runs/grid_v3` wrote 19 table files,
+- Clean-clone rerun (WSL, `git clone` of the local checkout `~/HiME` at `7124de4`, run with that checkout's `.venv`; `uv.lock` is gitignored so the environment is not pinned by the clone): `scripts/make_paper.py --grid runs/grid_v3` wrote 19 table files,
   `diff -r` against `runs/paper_v3/tables` reported them bit-identical; the clone was deleted.
 - Upload package prepared and listed in `docs/UPLOAD_PENDING.md` (v2 and v3 overlays with lock hashes, results archives); nothing uploaded.
   Gate D: awaiting an external reproducer.
@@ -338,3 +338,14 @@ placement carries the clearest component effect.
 All of steps 1-22 are Done except: step 11 seismic features **not available** in the release (no distance-to-fault or
 site-amplification column; the missing/degraded-imagery condition is built and tested); step 13 needed no trims. No step is Blocked.
 Outcomes: G5 pass, G6 fail, framing **method paper** (preregistered rule). Pending user actions: the upload, Gate D.
+
+### Checks added after the review (3 Dec 2026, `scripts/check_v3_runs.py`, read-only, `runs/logs/`)
+- **Equal-bytes runs are valid continuations of the main runs.** B3 at HiME-3's bytes (60 runs per role): rounds 104-164 (median 118-119),
+  total bytes 1.0001-1.0146 times HiME-3's, and the round history for t <= 100 is identical to B3's main run in 100% of runs. B3 therefore
+  keeps training past round 100 and ends below its T = 100 value, which is why P2 (+0.018) exceeds P1 against B3 (+0.015/+0.016).
+- **The `kmax` axes are inert.** `study.setup` uses the calibrated K whenever `configs/calibration.json` exists, so `kmax` only feeds the
+  fallback path: HiME-3's AUPRC under `kmax=20` and `kmax=60` is identical to the default in all 20 seeds. Those two P4 rows test nothing;
+  the L=117/126, availability, backhaul, dropout, straggler, UAV-count and channel axes do change results.
+- **Manifests of the seven v1 axes** now cover N = 100 and N = 200 (680/680, 0 errors each): each orchestrator call was repeated with
+  `--Ns 100 200`; every run was already valid, so nothing executed and no run changed.
+- The WSL shell stranded at a `>` prompt once (an unencoded `~`); the tab was closed. Review windows and a stray copy of a figure were removed.

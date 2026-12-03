@@ -8,7 +8,7 @@ and a Hugging Face / Zenodo account action only the user can do. Prepared 3 Dec 
 |---|---|---|
 | v2 seeds 5000-5019, 6000-6019 | 40 split files + 240 client files (N = 50, 100, 200; clients and meta) = 280 files, made by `scripts/data_v2.sh` | `runs/data_v2/v2_lock.sha256`: `7993b94ea9528fb077558f089ab6cd17462c4500662e5e9682060ccc2f7d3241` |
 | v3 seeds 7000-7019, 8000-8019 | the same layout, 280 files, made by `scripts/data_v3.sh` | `runs/data_v3/v3_lock.sha256`: `2983a6319211b3320be46b7858befda2317df65fc2af8d587572228f5d19dcaa` |
-Upload only the files named in each lock file (`derived/splits/seed_*.parquet`, `derived/clients/N*_seed_*.parquet`, `*_meta.parquet`)
+Size: about 70 MB per overlay (28 MB client files, 42 MB splits). Upload only the files named in each lock file (`derived/splits/seed_*.parquet`, `derived/clients/N*_seed_*.parquet`, `*_meta.parquet`)
 plus the lock file; the rest of `runs/data_v2` and `runs/data_v3` are links to the release.
 
 ## 2. Results for a DOI deposit (Zenodo, one record)
