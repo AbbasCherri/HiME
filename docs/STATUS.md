@@ -286,3 +286,26 @@ Preregistration: `docs/PREREGISTRATION_V3.md`; design lists `configs/v3_design.j
 The WSL tree must stay at `freeze-v3` until it finishes. Afterwards: `scripts/verify_v3.py`, `scripts/analyze_v3.py` (outcomes
 copied here without reinterpretation), `scripts/analyze_v3b.py`, `scripts/theory_real.py --stability` (from `main`), the
 figure check in `docs/REVIEWER.md`, the clean-clone rerun and the Hugging Face / DOI preparation.
+
+## v3 results at freeze-v3 (3 Dec 2026, WSL; `runs/logs/study_all_v3.log`, `runs/analysis_v3/`)
+Run with `bash scripts/study_all_v3.sh 4` at `freeze-v3` (`cf80f42`), exit 0. Verifier: 35 manifest directories, 17,560 runs, every
+run at `cf80f42` with an empty diff, every manifest 100%, 0 errors. (The seven v1 robustness axes have N = 100 and N = 200
+runs in one directory; the manifest file keeps the last orchestrator call, N = 200; both N = 100 and N = 200 manifests read 340/340
+when written.) Preregistered analysis (`scripts/analyze_v3.py`, as written, run once), seed level, Holm within family, 20 seeds per role:
+- **P1, default budget (hime3 minus baseline):** better than B1-B9 and B11 in both roles (Holm p <= 0.0021); B10 is a tie
+  (confirmation3 +0.0033, p = 0.25; replication3 +0.0047, p = 0.051). Largest deltas: B11 +0.09, B9 +0.07-0.08, B7 +0.04-0.05, B6 +0.04.
+  Against B3: +0.0146 and +0.0162; B2 +0.033 and +0.036; B1 +0.010 and +0.010; B8 +0.009 and +0.005.
+- **P2, G5 (candidate minus B3 stopped at HiME-3's bytes):** delta (Holm p) confirmation3 / replication3 -
+  default hime3 +0.0182 (<0.0001) / +0.0180 (0.0046); default hime3_lap +0.0174 / +0.0173; tight budget hime3 +0.0301 (0.0008) /
+  +0.0373 (0.0362); tight hime3_lap +0.0288 (0.0013) / +0.0357 (0.0362); sparse positives hime3 +0.0116 (0.288) / +0.0312 (0.057),
+  hime3_lap +0.0122 (0.288) / +0.0301 (0.057). **G5 PASS** under the preregistered rule: winning cells in both roles are
+  (default, hime3), (default, hime3_lap), (tight, hime3), (tight, hime3_lap).
+- **P3, G6 (fusion minus image expert):** default +0.0035 / +0.0047 (p 0.75 / 0.30); img_noise +0.0023 / +0.0056; img_missing
+  +0.0191 (0.039) / +0.0217 (0.014). The rule needs >= 0.02 and p < 0.05 in both roles: **G6 FAIL, the multimodal claim is dropped**
+  (img_missing misses 0.02 on confirmation3 by 0.0009).
+- **P5, component ablation (hime3 minus variant):** uniform sampler +0.0027 (p 0.016) / +0.0013 (0.50); static UAVs +0.0085 (0.0002) /
+  +0.0045 (0.0008); design-v1 sampler +0.0002 / +0.0006 (ties).
+- **Framing (preregistered rule, no reinterpretation): method paper (G5 passed)** (`runs/analysis_v3/framing.txt`).
+Caveats stated, not used to change the outcome: the G5 rule compares HiME-3 with the best tuned baseline, so the passing cells also
+hold in the default setting where P5 shows the importance sampler itself adds at most 0.003 (significant in one role); the UAV
+placement carries the clearest component effect.
