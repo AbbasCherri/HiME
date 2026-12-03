@@ -52,7 +52,7 @@ def setup(N, seed, S, calib=None, **world_kw):
     pb["experts"]["I"].lam = lam_I
     if S.get("alpha_mult", 1.0) != 1.0:                       # availability sensitivity
         pb["alpha"] = np.clip(pb["alpha"] * S["alpha_mult"], 0.01, 1.0)
-    h, rad = best_altitude(L=S["L"])
+    h, rad = best_altitude(L=S["L"], env=S.get("env", "suburban"))   # channel sweep: suburban | urban (Al-Hourani)
     nd = ~pb["direct"]
     cal = (calib or {}).get(str(N))
     K = cal["K"] if cal else calibrate_K(pb["client_xy"][nd], rad, Ks=range(4, S["kmax"] + 1, 2))
@@ -71,7 +71,7 @@ def setup(N, seed, S, calib=None, **world_kw):
     if TUNED.exists():                                        # Phase 9 tuning result (HiME-2 hyperparameters)
         base.update(json.loads(TUNED.read_text())["best"])
     base.update(S.get("base_over", {}))                       # study-wide overrides (v2: shared step size)
-    for k in ("dropout", "straggler", "track", "eval_every", "byte_budget"):   # engine options set by the study
+    for k in ("dropout", "straggler", "track", "eval_every", "byte_budget", "env"):   # engine options set by the study
         if k in S:
             base[k] = S[k]
     if S.get("Tmax") and S.get("byte_budget"):
