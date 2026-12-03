@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .baselines import SAMPLERS, FedAU
+from .energy import Meter
 from .fusion import fit_stacker, stacker_logit
 from .metrics import average_precision, ece
 from .participation import allocate, ema_floor, importance, inclusion_probs, sampford
@@ -44,6 +45,12 @@ class Config:
     server_beta: float = 0.9
     edge_newton: bool = False        # HiME edges: quasi-Newton step from client gradients and running Hessian
     newton_cap: float = 5.0          # trust region on the Newton step norm
+    byte_budget: float | None = None  # stop after the first round at which total bytes reach this (G2)
+    track: bool = False              # evaluate AUPRC and cumulative bytes every eval_every rounds (curves, G2/G9)
+    dropout: float = 0.0             # a selected client's update is lost with this probability (G3)
+    straggler: float = 0.0           # a selected client completes only straggler_steps x tau local steps (G3)
+    straggler_steps: float = 0.4
+    label_aware: float = 0.0         # Option B (G5): placement weight a_i (1 + rho lift_i), lift = client positive rate / pooled
 
 
 def _draw(cfg, a, s, rng):
@@ -69,12 +76,20 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
     assert all(Tp % k == 0 for k in cfg.kappa), "T_p must be a multiple of every kappa"
     r_av, r_sm, r_pl = (stream(cfg.seed, k) for k in ("availability", "sampling", "placement"))
     avail = r_av.random((cfg.T, N)) < pb["alpha"][None]      # common random numbers across arms
+    drop = stream(cfg.seed, "dropout").random((cfg.T, N)) < cfg.dropout if cfg.dropout > 0 else None
+    strag = stream(cfg.seed, "straggler").random((cfg.T, N)) < cfg.straggler if cfg.straggler > 0 else None
+    tau_s = max(1, round(cfg.tau * cfg.straggler_steps))
+    meter = Meter(K, cfg.L)
     Xc = {m: [pb["X"][m][r] for r in pb["client_rows"]] for m in names}
     yc = [pb["y"][r] for r in pb["client_rows"]]
     n_i = np.array([len(r) for r in pb["client_rows"]], float)
     omega = n_i / n_i.sum()
     alpha_hat, chi = np.full(N, 0.5), np.ones(N)
     a_pred = np.sqrt(len(names)) * omega
+    lift = None
+    if cfg.label_aware > 0:                                   # one scalar per client: its positive count (8 B)
+        pos = np.array([y.sum() for y in yc]); rate_i = pos / np.maximum(n_i, 1)
+        lift = rate_i / max(pos.sum() / n_i.sum(), 1e-12)
     if cfg.altitude is None:
         h, rad = best_altitude(cfg.hmin, cfg.hmax, L=cfg.L, env=cfg.env)
     else:
@@ -100,8 +115,12 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
     for t in range(1, cfg.T + 1):
         if (t - 1) % Tp == 0:                                 # placement epoch
             nd = np.flatnonzero(~pb["direct"])
+            fly = None
             if cfg.placement == "hime" and len(nd):
-                uav, sel, info = place(pb["client_xy"][nd], a_pred[nd], uav, rad, cfg.dmax, Tp, r_pl)
+                wp = a_pred[nd] if lift is None else a_pred[nd] * (1 + cfg.label_aware * lift[nd])
+                uav_prev = uav.copy()
+                uav, sel, info = place(pb["client_xy"][nd], wp, uav, rad, cfg.dmax, Tp, r_pl)
+                fly = np.hypot(*(uav - uav_prev).T)
                 moved = sel != 0
                 placements.append(dict(t=t, best=info["best"], start_f=info["start_f"], final_f=info["final_f"]))
             else:
@@ -139,6 +158,7 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
             a = np.ones(len(U))                               # baselines: budget split by client count
         eta_l = cfg.eta_l0 * (1 + t / 10) ** -0.5
         eU = edge[U]
+        up_e, bh_e = np.zeros(K + 1), np.zeros(K)
         A = np.bincount(eU, weights=a, minlength=K + 1)
         size = np.bincount(eU, minlength=K + 1)
         s = size.copy() if getattr(samp, "full", False) else allocate(A, np.minimum(C, size), cfg.M)
@@ -172,6 +192,8 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                         hw = np.full(len(S), W[m][j] / wt[k, mem[S]].sum())
                 for li, c in zip(S, hw):
                     i = mem[li]
+                    if drop is not None and drop[t - 1, i]:                   # update lost in transit (G3)
+                        continue
                     if newton:                                # gradient and Hessian at the edge model
                         if i not in cache:
                             cache[i] = (E[m].grad(base, Xc[m][i], yc[i]), E[m].hess(base, Xc[m][i], yc[i]))
@@ -180,7 +202,8 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                         continue
                     if i not in cache:
                         lr = eta_l * (samp.lr_scale(i) if hasattr(samp, "lr_scale") else 1.0)
-                        cache[i] = E[m].local_steps(base, Xc[m][i], yc[i], cfg.tau, lr,
+                        tau_i = tau_s if strag is not None and strag[t - 1, i] else cfg.tau
+                        cache[i] = E[m].local_steps(base, Xc[m][i], yc[i], tau_i, lr,
                                                     None if zc is None else zc[m][i]) - base
                     # A client without training rows has wt = 0. Equal-weight samplers still give it its
                     # 1/|S| share (wt cancels); weighted rules give it none. wt * c was 0 * inf = NaN here.
@@ -211,12 +234,17 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                 ids = list(upd)
                 pid = {mem[li]: 1.0 / c for li, c in zip(S, hw)}  # draw prob (with-replacement: s p_i)
                 samp.update(np.array(ids), [np.concatenate(upd[i]) for i in ids], [pid[i] for i in ids], wt[0, ids])
-            B["access_up"] += len(set(mem[S].tolist())) * sum(Pm.values())
+            sent = set(mem[S].tolist()) if drop is None else {i for i in mem[S].tolist() if not drop[t - 1, i]}
+            B["access_up"] += len(sent) * sum(Pm.values()); up_e[j] += len(sent) * sum(Pm.values())
             if newton:                                        # upper triangle of each client Hessian
-                B["access_up"] += len(set(mem[S].tolist())) * sum(4 * E[m].dim * (E[m].dim + 1) // 2 for m in names)
+                B["access_up"] += len(sent) * sum(4 * E[m].dim * (E[m].dim + 1) // 2 for m in names)
         if samp is None:
             B["access_up"] += 4 * len(names) * len(U)           # gradient-norm probe (HiME-2 only)
+            up_e += 4 * len(names) * np.bincount(eU, minlength=K + 1)
+        if t == 1 and lift is not None:
+            B["access_up"] += 8 * N                             # positive counts, once
         B["access_down"] += sum(Pm.values()) * len(np.unique(edge[reach]))
+        down_e = np.zeros(K + 1); down_e[np.unique(edge[reach])] = sum(Pm.values())
         rec = dict(t=t, available=len(U), sampled=int(s.sum()), reachable=int(reach.sum()))
         for m in names:
             H[m] += cfg.eta_e
@@ -242,16 +270,25 @@ def run(pb, cfg: Config, uav_xy0, theta_star=None):
                     zok[m][:] = False                         # line 3 again in the next global round
                 rec[f"kact_{m}"] = int(act[1:].sum())
                 B["backhaul"] += Pm[m] * rec[f"kact_{m}"] * (3 if cfg.correction else 2)
+                bh_e += Pm[m] * (3 if cfg.correction else 2) * act[1:]
+        meter.round(fly if (t - 1) % Tp == 0 else None, up_e, down_e, bh_e)
         if theta_star is not None and t % cfg.eval_every == 0:
             for m in names:
                 rec[f"dist_{m}"] = float(np.linalg.norm(theta[m] - theta_star[m]))
+        if cfg.track and (t % cfg.eval_every == 0 or t == cfg.T):
+            rec["auprc"] = evaluate(pb, theta)["auprc"]; rec["cum_bytes"] = sum(B.values())
         hist.append(rec)
+        if cfg.byte_budget is not None and sum(B.values()) >= cfg.byte_budget:
+            if "cum_bytes" not in rec:
+                rec["auprc"] = evaluate(pb, theta)["auprc"]; rec["cum_bytes"] = sum(B.values())
+            break
     # virtual cloud average of the edge models
     final = {}
     for m in names:
         act = W[m] > 0
         final[m] = (W[m][act, None] * th_e[m][act]).sum(0) / W[m][act].sum()
-    return dict(theta=final, history=hist, placements=placements, bytes=B, Tp=Tp, altitude=h, radius=rad)
+    return dict(theta=final, history=hist, placements=placements, bytes=B, Tp=Tp, altitude=h, radius=rad,
+                energy=meter.totals(), rounds=t)
 
 
 def evaluate(pb, theta, rows_cal=None, rows_test=None, flag_stacker=False, min_pos=5):

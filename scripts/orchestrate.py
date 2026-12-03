@@ -5,6 +5,7 @@ Usage: uv run python scripts/orchestrate.py --role tuning [--Ns 100] [--arms him
 import argparse
 import json
 import multiprocessing as mp
+import re
 import sys
 import time
 import traceback
@@ -19,7 +20,7 @@ from hime.provenance import config_hash, provenance
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--role", required=True, choices=["development", "tuning", "confirmation", "replication",
-                                                  "confirmation2", "replication2"])
+                                                  "confirmation2", "replication2", "confirmation3", "replication3"])
 ap.add_argument("--Ns", type=int, nargs="+", default=None)
 ap.add_argument("--seeds", type=int, nargs="+", default=None)
 ap.add_argument("--arms", nargs="+", default=None, help="default: the study's arm list (all arms if none)")
@@ -41,7 +42,7 @@ def overrides():
 S = study.load(a.study, **overrides())
 STUDY_ARMS = S.get("arms", [k for k in ARMS if not k.startswith("hime3") and k != "central"])   # v1 study: its 19 arms
 a.arms = a.arms or STUDY_ARMS
-TAG = "" if not a.set else "_" + "_".join(kv.replace("=", "").replace(".", "p") for kv in a.set)
+TAG = "" if not a.set else "_" + "_".join(re.sub(r"[^A-Za-z0-9_-]", "", kv.replace("=", "").replace(".", "p")) for kv in a.set)
 ROOT = Path(a.out) / (a.role + TAG)
 SEEDS = a.seeds or (S["seeds"][a.role] if a.role in S["seeds"] else [1000, 1001, 1002, 1003, 1004])
 NS = a.Ns or S["Ns"]
@@ -86,7 +87,9 @@ def job(N, seed):
             if not finite(ev, out):
                 raise FloatingPointError(f"{arm}: non-finite model or metrics")
             retire(d, arm)
-            rec = dict(arm=arm, info=info, metrics=ev, bytes=out["bytes"], Tp=out["Tp"],
+            en = out.get("energy", {})
+            rec = dict(arm=arm, info=info, metrics=ev, bytes=out["bytes"], Tp=out["Tp"], rounds=out.get("rounds"),
+                       energy_j=en.get("total_j"), minutes=en.get("minutes"), energy=en,
                        seconds=time.time() - t0, provenance=prov)
             (d / f"{arm}.rounds.json").write_text(json.dumps(out["history"], default=float))
             (d / f"{arm}.json").write_text(json.dumps(rec, indent=1, default=float))

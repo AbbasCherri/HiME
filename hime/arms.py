@@ -18,6 +18,7 @@ ARMS = {
     "hime3_static": H3 | dict(placement="static"),
     "hime3_eta05": H3 | dict(eta_l0=0.5),
     "hime3_corr": H3 | dict(use_alpha=True, use_chi=True, correction=True),
+    "hime3_lap": H3 | dict(label_aware=1.0),                    # Option B: label-aware UAV placement (G5)
     "central": {},                                               # centralized reference (not federated)
     "hime2_uniform": dict(sampler="uniform"),
     "hime2_v1": dict(sampler="v1"),
@@ -49,7 +50,8 @@ def problem(arm, pb, w):
 
 
 def config(arm, base, N):
-    kw = {**base, **ARMS[arm]}
+    base = dict(base); ov = base.pop("arm_over", {}).get(arm, {})
+    kw = {**base, **ARMS[arm], **ov}
     if arm in JOINT:
         kw["kappa"] = (1,)
     if arm == "B8_uavunbiased":                              # every associated device transmits

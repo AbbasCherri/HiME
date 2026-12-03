@@ -137,8 +137,31 @@ def change_features(building_id, audit=None, pre="nendophoto2022", post="seamles
     return np.c_[out, both.astype(float)]
 
 
+def degrade_images(xI, member, seed, N, missing=0.0, noise=0.0):
+    """Degraded imagery (G6): Gaussian noise of `noise` client-row standard deviations on every embedding, then a
+    fraction `missing` of the rows loses its embedding (imputed with the client-row mean: no signal left)."""
+    if missing <= 0 and noise <= 0:
+        return xI
+    from .rng import stream
+    g = stream(seed, "img_deg", N)
+    sd, mu = xI[member].std(0), xI[member].mean(0)
+    xI = xI + noise * sd * g.normal(size=xI.shape) if noise > 0 else xI.copy()
+    if missing > 0:
+        xI[g.random(len(xI)) < missing] = mu
+    return xI
+
+
+def drop_positives(w, keep, seed, N):
+    """Sparse positives (G5): each training positive stays with probability `keep`; the rest leaves the clients
+    (calibration and evaluation rows are untouched). Returns a new client index."""
+    from .rng import stream
+    g = stream(seed, "posdrop", N)
+    lost = (w["client"] >= 0) & ~w["calib"] & (w["y"] > 0) & (g.random(len(w["y"])) >= keep)
+    return np.where(lost, -1, w["client"])
+
+
 def world(N, seed, eval_role="val", encoder="dinov2_vits14", emb_root=None, root=None, direct_frac=0.2,
-          exclude_blocks=None, flag_file=None, change=False):
+          exclude_blocks=None, flag_file=None, change=False, img_missing=0.0, img_noise=0.0):
     """Build the dict that `pipeline.prepare` consumes. Only client rows (train, calib) and the evaluation
     rows are materialised. eval_role='val' for development/tuning; 'test' goes through the TestVault."""
     from .rng import stream
@@ -177,6 +200,7 @@ def world(N, seed, eval_role="val", encoder="dinov2_vits14", emb_root=None, root
         med = meta["medoid_building_id"].map(full).to_numpy()
     direct = med <= np.quantile(med, direct_frac) if direct_frac > 0 else np.zeros(len(cid), bool)
     alpha = stream(seed, "availability_draw", N).beta(4, 2, size=len(cid))
+    xI = degrade_images(xI, member, seed, N, img_missing, img_noise)
     if change:                                    # post-minus-pre-event features (improvement study)
         xI = np.c_[xI, change_features(b["building_id"].to_numpy())]
     return dict(xS=xS, xI=xI, y=b["y_collapse"].to_numpy(float), client=client,
