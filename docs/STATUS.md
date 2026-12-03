@@ -274,3 +274,9 @@ Preregistration: `docs/PREREGISTRATION_V3.md`; design lists `configs/v3_design.j
 | G6 multimodal | Seismic extension not available (release has no distance-to-fault or site-amplification column); imagery conditions img_missing and img_noise built, pass rule fixed in the preregistration |
 | Overlay for 7000-7019 and 8000-8019 | Done on WSL (`runs/data_v3`, `v3_lock.sha256`); release untouched |
 | Compute check | Done: about 18,000 runs, under two days; no trims |
+- Tests at the v3 commit (WSL, 3 Dec 2026): all 15 runner steps pass, including `p14_v3` (byte budget, tracking, energy
+  model, dropout, stragglers, label-aware placement, degraded imagery, sparse positives, per-arm settings, vault v3
+  rules); `theory_real` first failed on an `arm_over` key leaking into a plain config (fixed, rerun 24 passed, 4 not
+  applicable, `runs/logs/theory_real_v3.log`). Defaults are unchanged by construction (tracking is RNG-neutral and
+  dropout 0, straggler 0 and label_aware 0 reproduce the old runs exactly, tested).
+- `freeze-v3` is set on the commit that carries this line; every v3 test row is read only after it.
