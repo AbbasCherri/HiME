@@ -1,13 +1,23 @@
 """Phase 11-12: regenerate every paper table and figure from saved runs (runs/grid), nothing hand-edited.
-Tables (CSV, Markdown, LaTeX) and figures go to runs/paper/. Statistics: mean and t-based 95% CI over
-seeds; paired t-test and Wilcoxon signed-rank test of each arm against HiME-2 on the same seeds, Holm
-correction across arms within each (role, N).
-Rounds to target (added after the freeze, exploratory, not used for claims): per world, the first evaluated
-round at which an arm's summed distance to the central optimum is at or below HiME-2's final distance; runs
-that never reach it are censored and the share reaching it is reported. Joint-model arms (B10-B12) have a
-different parameterisation, so it is not defined for them.
+Tables (CSV, Markdown, LaTeX) and figures go to runs/paper/.
+Statistics:
+- main table: mean and t-based 95% CI over seeds per (role, N); paired t and Wilcoxon tests against the reference,
+  Holm across arms within each (role, N).
+- seed-level table (primary from v2 on, docs/STATUS.md): the worlds of one seed share its split and test rows, so
+  the unit of replication is the seed. Each arm's difference from the reference is averaged over N within a seed;
+  paired t-test over seeds, Holm across arms within the role, bootstrap 95% CI (10,000 resamples of seeds),
+  effect size d_z, and the win rate over worlds. With every (N, seed) present this equals the intercept test of the
+  mixed model d[N, s] = mu + gamma_N + b_s + e[N, s] with seed as a random effect; its variance components are
+  reported as the intra-seed correlation (ICC). A row "combined" pools both test roles (descriptive).
+- pooled table: the v2 preregistered pooled test over (N, seed), kept as a secondary result (it treats the N
+  worlds of a seed as independent, which makes it anti-conservative).
+Rounds to target: first evaluated round at which an arm's AUPRC reaches 95% of the centralized AUPRC of the same
+world; an arm that never does counts as T and `target_reached` gives the share. Needs per-round AUPRC in the round
+history (recorded from v3 on); undefined (NaN) for runs saved without it.
+B12 (FedLoGe) realignment rescales a binary logit by a positive constant, so its AUPRC equals B10's in every world;
+the two are merged into one baseline (B10) after checking equality run by run.
 Usage: uv run python scripts/make_paper.py [--grid runs/grid] [--out runs/paper] [--ref hime2]
-v2: uv run python scripts/make_paper.py --grid runs/grid_v2 --out runs/paper_v2 --ref hime3"""
+v2: uv run python scripts/make_paper.py --grid runs/grid_v2 --out runs/paper_v2r --ref hime3"""
 import argparse
 import json
 from pathlib import Path
@@ -22,8 +32,11 @@ ap.add_argument("--out", default="runs/paper")
 ap.add_argument("--ref", default="hime2", help="reference arm for paired tests (v2: hime3)")
 a = ap.parse_args()
 REF = a.ref
-MAIN = ("confirmation", "replication", "confirmation2", "replication2", "tuning", "development")
-TEST = ("confirmation", "replication", "confirmation2", "replication2")
+MAIN = ("confirmation", "replication", "confirmation2", "replication2", "confirmation3", "replication3",
+        "tuning", "development")
+TEST = ("confirmation", "replication", "confirmation2", "replication2", "confirmation3", "replication3")
+TARGET = 0.95                                                 # rounds to target: share of the centralized AUPRC
+NBOOT = 10_000
 G, OUT = Path(a.grid), Path(a.out)
 (OUT / "tables").mkdir(parents=True, exist_ok=True); (OUT / "figures").mkdir(parents=True, exist_ok=True)
 
@@ -32,25 +45,27 @@ JOINT = {"B10_fedmultimodal", "B11_pmcmfl", "B12_fedloge"}
 
 
 def curve(f):
-    """(round, summed distance to the central optimum) at every evaluated round of one run."""
+    """(round, AUPRC) at every evaluated round of one run that recorded it."""
     h = f.with_name(f.name[:-len(".json")] + ".rounds.json")
     if not h.exists():
         return []
-    return [(r["t"], sum(v for k, v in r.items() if k.startswith("dist_"))) for r in json.loads(h.read_text())
-            if any(k.startswith("dist_") for k in r)]
+    return [(r["t"], r["auprc"]) for r in json.loads(h.read_text()) if "auprc" in r]
 
 
 def rounds_to_target(df, curves):
-    """Adds rtt: first round reaching HiME-2's final distance in the same world (NaN: never, or undefined)."""
-    target = {k[:3]: c[-1][1] for k, c in curves.items() if k[3] == REF and c}
-    rtt = []
+    """rtt: first round reaching TARGET x the centralized AUPRC of the same world; T if never; NaN if the run has
+    no per-round AUPRC or the world has no centralized run."""
+    cen = df[df.arm == "central"].set_index(["setting", "N", "seed"])["auprc"].to_dict()
+    rtt, hit = [], []
     for r in df.itertuples():
         key = (r.setting, r.N, r.seed)
         c = curves.get(key + (r.arm,), [])
-        hit = [t for t, d in c if key in target and d <= target[key]] if r.arm not in JOINT else []
-        rtt.append(hit[0] if hit else np.nan)
-    df["rtt"] = rtt
-    df["rtt_defined"] = ~df.arm.isin(JOINT)
+        if not c or key not in cen or r.arm == "central":
+            rtt.append(np.nan); hit.append(np.nan)
+            continue
+        ok = [t for t, v in c if v >= TARGET * cen[key]]
+        rtt.append(ok[0] if ok else r.T); hit.append(float(bool(ok)))
+    df["rtt"], df["rtt_hit"] = rtt, hit
     return df
 
 
@@ -66,8 +81,24 @@ def load():
                          auprc=m["auprc"], ece=m.get("ece", np.nan), prevalence=m["prevalence"],
                          auprc_flagged=m.get("auprc_flagged", np.nan), auprc_unflagged=m.get("auprc_unflagged", np.nan),
                          mbytes=sum(r["bytes"].values()) / 1e6, K=inf["K"], M=inf["M"], coverage0=inf["coverage0"],
-                         commit=r["provenance"].get("commit", "")))
-    return rounds_to_target(pd.DataFrame(rows), curves)
+                         T=r["provenance"].get("study", {}).get("T", 100), energy_kj=r.get("energy_j", np.nan) / 1e3,
+                         minutes=r.get("minutes", np.nan), commit=r["provenance"].get("commit", "")))
+    return rounds_to_target(merge_b12(pd.DataFrame(rows)), curves)
+
+
+def merge_b12(df):
+    """B12 = B10 in AUPRC by construction (module docstring); merge after checking every world."""
+    if not {"B10_fedmultimodal", "B12_fedloge"} <= set(df.arm):
+        return df
+    k = ["setting", "N", "seed"]
+    a = df[df.arm == "B10_fedmultimodal"].set_index(k)["auprc"]
+    b = df[df.arm == "B12_fedloge"].set_index(k)["auprc"]
+    common = a.index.intersection(b.index)
+    if len(common) and np.allclose(a[common], b[common], rtol=0, atol=1e-12):
+        print(f"B12 merged into B10: AUPRC identical in all {len(common)} worlds")
+        return df[df.arm != "B12_fedloge"].reset_index(drop=True)
+    print("warning: B12 differs from B10, both kept")
+    return df
 
 
 def ci(x):
@@ -97,9 +128,8 @@ def main_table(df):
             d = (x[common] - ref[common]).to_numpy()
             pt = stats.ttest_rel(x[common], ref[common]).pvalue if arm != REF and len(common) > 1 and d.std() > 0 else np.nan
             pw = stats.wilcoxon(d).pvalue if arm != REF and len(common) > 5 and np.any(d != 0) else np.nan
-            reach = h.rtt.notna().mean() if h.rtt_defined.all() else np.nan
             rows.append(dict(setting=setting, N=N, arm=arm, seeds=len(h), auprc=m, ci95=hw, ece=e, mbytes=b,
-                             rounds_to_target=h.rtt.mean(), target_reached=reach,
+                             rounds_to_target=h.rtt.mean(), target_reached=h.rtt_hit.mean(),
                              **{f"delta_vs_{REF}": d.mean() if len(d) else np.nan}, p_t=pt, p_wilcoxon=pw))
         t = pd.DataFrame(rows)
         msk = t.p_t.notna()
@@ -126,6 +156,58 @@ def pooled_table(df):
             m, h = ci(d)
             rows.append(dict(setting=setting, arm=arm, pairs=len(d), delta=m, ci95=h,     # paired t = one-sample t on d
                              p_t=stats.ttest_1samp(d, 0.0).pvalue if d.std() > 0 else np.nan))
+        t = pd.DataFrame(rows)
+        if len(t):
+            msk = t.p_t.notna()
+            t.loc[msk, "p_t_holm"] = holm(t.loc[msk, "p_t"])
+            out.append(t.sort_values("delta", ascending=False))
+    return pd.concat(out) if out else pd.DataFrame()
+
+
+def boot_ci(x, rng):
+    """Percentile bootstrap 95% CI of the mean over seeds."""
+    m = x[rng.integers(0, len(x), size=(NBOOT, len(x)))].mean(1)
+    return np.quantile(m, 0.025), np.quantile(m, 0.975)
+
+
+def icc(D):
+    """Share of the variance of D[N, seed] due to the seed (one-way random effects, ANOVA estimators)."""
+    n, S = D.shape
+    if n < 2 or S < 2:
+        return np.nan
+    msb = n * D.mean(0).var(ddof=1)
+    msw = ((D - D.mean(0)) ** 2).sum() / (S * (n - 1))
+    sb = max(0.0, (msb - msw) / n)
+    return sb / (sb + msw) if sb + msw > 0 else np.nan
+
+
+def seed_table(df):
+    """Primary analysis (module docstring): seed-level paired test of each arm against the reference."""
+    out = []
+    groups = [(s, df[df.setting == s]) for s in TEST if s in set(df.setting)]
+    suf = max((s[len(s.rstrip("0123456789")):] for s, _ in groups), default=None)   # newest study: "", "2", "3"
+    both = [g for s, g in groups if s in ("confirmation" + (suf or ""), "replication" + (suf or ""))]
+    if len(both) == 2:                                        # both test roles of the newest study pooled
+        groups.append(("combined" + suf, pd.concat(both)))
+    for setting, g in groups:
+        p = g.pivot_table(index="N", columns=["seed", "arm"], values="auprc")
+        if REF not in set(g.arm):
+            continue
+        rows = []
+        for arm in sorted(set(g.arm) - {REF}):
+            seeds = [s for s in sorted(set(g.seed)) if (s, arm) in p.columns and (s, REF) in p.columns]
+            D = np.column_stack([p[(s, arm)] - p[(s, REF)] for s in seeds]) if seeds else np.zeros((0, 0))
+            D = D[:, np.isfinite(D).all(0)] if D.size else D
+            if D.size == 0 or D.shape[1] < 2:
+                continue
+            d = D.mean(0)
+            m, h = ci(d)
+            lo, hi = boot_ci(d, np.random.default_rng(0))
+            sd = d.std(ddof=1)
+            rows.append(dict(setting=setting, arm=arm, seeds=len(d), worlds=D.size, delta=m, ci95=h, boot_lo=lo,
+                             boot_hi=hi, d_z=m / sd if sd > 0 else np.nan,
+                             p_t=stats.ttest_1samp(d, 0.0).pvalue if sd > 0 else np.nan,
+                             win_rate=float((D > 0).mean()), icc=icc(D)))
         t = pd.DataFrame(rows)
         if len(t):
             msk = t.p_t.notna()
@@ -230,6 +312,9 @@ if __name__ == "__main__":
     pt = pooled_table(df)
     if len(pt):
         save(pt, "pooled")
+    st = seed_table(df)
+    if len(st):
+        save(st, "seed_level")
     save(flag_table(df), "flag_split")
     sens = mt[(~mt.setting.isin(MAIN))]
     if len(sens):
@@ -239,4 +324,6 @@ if __name__ == "__main__":
     for setting in TEST:
         s = mt[(mt.setting == setting) & (mt.arm == REF)]
         for _, r in s.iterrows():
-            print(f"paper {setting} N={r.N}: HiME-2 AUPRC {r.auprc:.4f} ± {r.ci95:.4f} over {r.seeds} seeds")
+            print(f"paper {setting} N={r.N}: {REF} AUPRC {r.auprc:.4f} ± {r.ci95:.4f} over {r.seeds} seeds")
+    if len(st):
+        print(st[["setting", "arm", "seeds", "delta", "ci95", "p_t_holm", "win_rate", "icc"]].to_string(index=False))
