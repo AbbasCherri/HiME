@@ -27,6 +27,8 @@ ap.add_argument("--arms", nargs="+", default=None, help="default: the study's ar
 ap.add_argument("--workers", type=int, default=4)
 ap.add_argument("--study", default=str(study.STUDY))
 ap.add_argument("--out", default="runs/grid")
+ap.add_argument("--byte-ref", default=None, help="G2: stop every arm at the bytes this arm used in the same world "
+                                                 "(its saved main run); results go to <role>_bytes_<arm>")
 ap.add_argument("--set", nargs="*", default=[], help="study overrides key=value (sensitivity runs)")
 a = ap.parse_args()
 
@@ -41,9 +43,10 @@ def overrides():
 
 S = study.load(a.study, **overrides())
 STUDY_ARMS = S.get("arms", [k for k in ARMS if not k.startswith("hime3") and k != "central"])   # v1 study: its 19 arms
-a.arms = a.arms or STUDY_ARMS
+a.arms = a.arms or [x for x in STUDY_ARMS if not a.byte_ref or x not in ("central", a.byte_ref)]
 TAG = "" if not a.set else "_" + "_".join(re.sub(r"[^A-Za-z0-9_-]", "", kv.replace("=", "").replace(".", "p")) for kv in a.set)
-ROOT = Path(a.out) / (a.role + TAG)
+MAIN = Path(a.out) / (a.role + TAG)
+ROOT = Path(a.out) / (a.role + TAG + (f"_bytes_{a.byte_ref}" if a.byte_ref else ""))
 SEEDS = a.seeds or (S["seeds"][a.role] if a.role in S["seeds"] else [1000, 1001, 1002, 1003, 1004])
 NS = a.Ns or S["Ns"]
 
@@ -76,9 +79,13 @@ def job(N, seed):
     if not todo:
         return N, seed, [], []
     calib = json.loads(study.CALIB.read_text()) if study.CALIB.exists() else None
-    w, pb, uav0, base, info = study.setup(N, seed, S, calib)
+    S_run = S
+    if a.byte_ref:                                           # equal-bytes run: stop at the reference arm's total bytes
+        ref = json.loads((MAIN / str(N) / str(seed) / f"{a.byte_ref}.json").read_text())
+        S_run = dict(S, byte_budget=float(sum(ref["bytes"].values())), Tmax=S.get("Tmax", 400))
+    w, pb, uav0, base, info = study.setup(N, seed, S_run, calib)
     d.mkdir(parents=True, exist_ok=True)
-    prov = dict(provenance(), study_hash=config_hash(S), study=S)
+    prov = dict(provenance(), study_hash=config_hash(S), study=S_run)
     done, failed = [], []
     for arm in todo:
         t0 = time.time()
@@ -106,7 +113,7 @@ def job(N, seed):
 def manifest():
     """Always the role's whole preregistered grid (every arm, seed and N; sensitivity: the Ns given), so a
     partial call (one N, a few arms) can never report a partial grid as complete."""
-    ns, seeds, arms = (NS if a.set else S["Ns"]), S["seeds"].get(a.role, SEEDS), list(STUDY_ARMS)
+    ns, seeds, arms = (NS if a.set else S["Ns"]), S["seeds"].get(a.role, SEEDS), (list(a.arms) if a.byte_ref else list(STUDY_ARMS))
     exp = [(N, s, arm) for N in ns for s in seeds for arm in arms]
     have = [x for x in exp if valid(ROOT / str(x[0]) / str(x[1]), x[2])]
     err = sorted(str(p.relative_to(ROOT)) for p in ROOT.rglob("*.error.txt"))
