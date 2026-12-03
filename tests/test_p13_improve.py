@@ -62,17 +62,19 @@ def test_change_features_difference_and_indicator(tmp_path):
     assert np.allclose(f, [[0.5, 1.5, 1], [0, 0, 0], [4, 5, 1], [0, 0, 0]])
 
 
-def test_vault_retires_v1_test_seeds_and_needs_freeze_v2(monkeypatch):
+def test_vault_retires_v1_v2_test_seeds_and_needs_freeze_v3(monkeypatch):
     import pytest
     from hime import data as D
     v = D.TestVault([1, 2])
+    assert v.tag == ("freeze-v3",)
     monkeypatch.setattr(D.TestVault, "frozen", lambda self: True)
-    with pytest.raises(PermissionError):
-        v.rows(3000)                                          # retired even at a freeze tag
-    assert list(v.rows(5000)) == [1, 2]
+    for s in (3000, 4019, 5000, 6019):
+        with pytest.raises(PermissionError):
+            v.rows(s)                                         # retired even at a freeze tag
+    assert list(v.rows(7000)) == [1, 2] and list(v.rows(8019)) == [1, 2]
     monkeypatch.setattr(D.TestVault, "frozen", lambda self: False)
     with pytest.raises(PermissionError):
-        v.rows(6000)                                          # v2 seeds only at freeze-v2
+        v.rows(8000)                                          # v3 seeds only at freeze-v3
 
 
 def test_hime3_and_central_arms(small):

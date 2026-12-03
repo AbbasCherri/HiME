@@ -108,14 +108,15 @@ def test_P1_world_adapter(root):
     assert w["xS"].shape[1] == 6 and w["xI"].shape[1] == 384
     assert not np.isnan(w["y"]).any() and w["test"].any() and (w["client"][w["test"]] == -1).all()
     assert w["calib"].sum() > 0 and w["N"] == len(w["client_xy"])
-    with pytest.raises(PermissionError):                      # v1 test seeds are retired
-        D.world(100, 3000, eval_role="test", root=root)
-    if D.TestVault([0]).frozen():                             # at the freeze-v2 commit the vault opens
+    for s in (3000, 5000):                                    # v1 and v2 test seeds are retired
+        with pytest.raises(PermissionError):
+            D.world(100, s, eval_role="test", root=root)
+    if D.TestVault([0]).frozen():                             # at the freeze-v3 commit the vault opens
         from pathlib import Path
-        ov = Path("runs/data_v2")                             # v2 seeds live in the overlay (scripts/data_v2.sh)
-        if not (ov / "derived" / "splits" / "seed_5000.parquet").exists():
-            pytest.skip("Blocked: v2 overlay missing (run scripts/data_v2.sh)")
-        assert D.world(100, 5000, eval_role="test", root=ov)["test"].any()
+        ov = Path("runs/data_v3")                             # v3 seeds live in the overlay (scripts/data_v3.sh)
+        if not (ov / "derived" / "splits" / "seed_7000.parquet").exists():
+            pytest.skip("Blocked: v3 overlay missing (run scripts/data_v3.sh)")
+        assert D.world(100, 7000, eval_role="test", root=ov)["test"].any()
     else:
         with pytest.raises(PermissionError):
-            D.world(100, 5000, eval_role="test", root=root)
+            D.world(100, 7000, eval_role="test", root=root)
