@@ -62,3 +62,6 @@ Tuning and diagnostics, which read validation rows only, are `scripts/tune_v3.py
 | `coverage_by_N` | Fixed: the y axis ran 0.524-0.545 and exaggerated a 0.02 change; now 0-1. Pass |
 | `tradeoff_*` (6) | Fixed twice: crowded log-axis tick labels, then the labels vanished; now a linear bytes axis. All six re-opened from freshly named sheets (`sheetr2_*`; the image viewer caches by file name): pass (a few labels in the top cluster overlap; `central` plots at 0 MB by design) |
 | `pareto_*` (6) | Added (the AUPRC-against-bytes curve per arm was missing). All six opened from fresh sheets: pass (axes labelled, curves readable, legends small) |
+
+Fresh-clone check (14 Dec 2026): a new `git clone` of the remote plus `uv sync` regenerated all 19 v3 tables bit-identical from the saved runs
+(`uv run python scripts/make_paper.py --grid runs/grid_v3 --out <dir> --ref hime3`, then `diff -r <dir>/tables runs/paper_v3/tables`). It needs `jinja2`, now declared in `pyproject.toml`.

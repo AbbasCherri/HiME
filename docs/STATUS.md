@@ -375,3 +375,12 @@ Outcomes: G5 pass, G6 fail, framing **method paper** (preregistered rule). Pendi
   password, which the agent must not enter (log: this session, 14 Dec 2026). Tried: reopened the Chrome Remote Desktop session; the sign-in
   screen is the only thing reachable. Unblocks when the user unlocks the machine (then the agent reruns it) or runs the commands listed above.
 - All other steps 1-22: Done (step 11 with the data-availability deviation fixed in the preregistration). Framing: method paper (G5 pass, G6 fail).
+
+### Step 21b: Done (14 Dec 2026, WSL after the user unlocked it)
+Fresh `git clone https://github.com/AbbasCherri/HiME.git` (at `66de563`), its own `uv sync` (numpy 2.5.5, pandas 3.1.2, scipy 1.18.1,
+matplotlib 3.11.2; `uv.lock` is not in the repository, so these resolved fresh), then `scripts/make_paper.py --grid runs/grid_v3 --ref hime3`:
+exit 0, 19 table files, `diff -r` against `runs/paper_v3/tables` empty: **bit-identical**. The first attempt failed and found a real defect:
+`make_paper.py` writes LaTeX tables through pandas, which needs `jinja2`, and `pyproject.toml` did not declare it (the older venv had it only
+through the torch extras). Fixed by adding `jinja2>=3.1` to the dependencies (`66de563`; no run or number changed). The temporary clone was
+deleted and the terminal tab closed. The environment is still not pinned by a committed lock file (user's call).
+This supersedes the "Blocked" entries for step 21b above. All steps 1-22 are now Done; pending: the upload and Gate D.
