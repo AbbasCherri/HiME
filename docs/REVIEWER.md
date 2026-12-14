@@ -38,6 +38,8 @@ The v2 seed-level reanalysis (primary from v3 on; the pooled test is secondary) 
 `bash scripts/regen_v2.sh` (`runs/paper_v2r/tables/seed_level.md`); it reads no test rows.
 
 ## v3 (tuned baselines, equal bytes, robustness, energy)
+Prerequisites from the v1 steps above: `setup_wsl.sh`, the dataset, DINOv3 access, `embed_v0.py --encoders dinov3_vitb16` (writes `runs/embeddings`)
+and `audit_imagery.py` (imagery flags). Expect about 10 hours of wall time for `study_all_v3.sh 4`; the N = 200 worlds need about 13 GB of RAM each.
 ```
 git checkout freeze-v3
 bash scripts/run_tests.sh                        # every layer, including p14_v3, must pass
