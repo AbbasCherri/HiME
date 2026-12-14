@@ -364,3 +364,7 @@ Outcomes: G5 pass, G6 fail, framing **method paper** (preregistered rule). Pendi
   `uv sync` from the tag and compare against `runs/analysis_v3/*.md`; the saved tables regenerate bit-identical from the saved runs in the
   existing environment. Committing `uv.lock` is left to the user (it would change the tree after `freeze-v3` and cannot be made on WSL).
 - **Pending, by design:** the Hugging Face / Zenodo upload (needs the user's yes for the exact list in `docs/UPLOAD_PENDING.md`) and Gate D.
+- **Step 21 follow-up blocked (14 Dec 2026):** the redo of the clean-clone rerun from the remote with `uv sync` needs a new WSL
+  shell; HPZ4-04 was on the Windows lock screen asking for the account password, which the agent never enters. Nothing was run. Step 21 stays
+  "Done with a limitation" (see the ledger above); the redo is a user-side action: from a fresh clone at `freeze-v3`, run `uv sync`, then
+  `uv run python scripts/make_paper.py --grid <saved runs/grid_v3> --out <new dir> --ref hime3` and `diff -r` the tables against `runs/paper_v3/tables`.
