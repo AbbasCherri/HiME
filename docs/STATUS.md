@@ -393,3 +393,9 @@ This supersedes the "Blocked" entries for step 21b above. All steps 1-22 are now
 | `66de563` | `pyproject.toml`: `jinja2>=3.1` added to dependencies | a fresh `uv sync` could not write the LaTeX tables | none (the same code, one declared dependency) |
 | later docs and analysis scripts | `analyze_v3b.py`, `contact_sheet.py`, `check_v3_runs.py`, `theory_real.py --stability`, `docs/*` | post-run analysis, G7, reviewer package | none (read saved runs only) |
 Runs, settings, arm list, hypotheses, pass rules and the framing rule are those of `freeze-v3`; every v3 run records commit `cf80f42` with an empty diff.
+
+### Status labels, final (14 Dec 2026)
+- Step 11, seismic features (distance to fault, site amplification): **Blocked** - the release does not contain those columns (see the step 11 entry); the imagery-degradation part of step 11 is Done.
+- Step 8, `kmax` axes: **Done, inert** - run and recorded; they cannot change results because calibrated K is used.
+- Step 21, environment pin: **Done, not pinned** - regeneration verified bit-identical from a fresh clone; a committed `uv.lock` is a user decision.
+- Steps 1-10, 12-20, 21, 22: **Done**. Pending user actions: upload (destination and file list), Gate D (external reproducer).
