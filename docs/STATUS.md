@@ -368,3 +368,10 @@ Outcomes: G5 pass, G6 fail, framing **method paper** (preregistered rule). Pendi
   shell; HPZ4-04 was on the Windows lock screen asking for the account password, which the agent never enters. Nothing was run. Step 21 stays
   "Done with a limitation" (see the ledger above); the redo is a user-side action: from a fresh clone at `freeze-v3`, run `uv sync`, then
   `uv run python scripts/make_paper.py --grid <saved runs/grid_v3> --out <new dir> --ref hime3` and `diff -r` the tables against `runs/paper_v3/tables`.
+
+### Final step status (14 Dec 2026)
+- **Step 21a, bit-identical regeneration of the v3 tables from saved runs (clone of the local checkout): Done.**
+- **Step 21b, the same from a fresh clone of the remote with its own `uv sync`: Blocked.** Reason: HPZ4-04 is locked and asks for the account
+  password, which the agent must not enter (log: this session, 14 Dec 2026). Tried: reopened the Chrome Remote Desktop session; the sign-in
+  screen is the only thing reachable. Unblocks when the user unlocks the machine (then the agent reruns it) or runs the commands listed above.
+- All other steps 1-22: Done (step 11 with the data-availability deviation fixed in the preregistration). Framing: method paper (G5 pass, G6 fail).
