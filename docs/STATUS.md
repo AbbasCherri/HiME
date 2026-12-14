@@ -384,3 +384,12 @@ exit 0, 19 table files, `diff -r` against `runs/paper_v3/tables` empty: **bit-id
 through the torch extras). Fixed by adding `jinja2>=3.1` to the dependencies (`66de563`; no run or number changed). The temporary clone was
 deleted and the terminal tab closed. The environment is still not pinned by a committed lock file (user's call).
 This supersedes the "Blocked" entries for step 21b above. All steps 1-22 are now Done; pending: the upload and Gate D.
+
+### Post-freeze change ledger (deviations from the frozen tree `freeze-v3` = `cf80f42`; none touches a run, a setting or a preregistered rule)
+| Commit | Change | Why | Effect on results |
+|---|---|---|---|
+| `3020cc1` | `scripts/make_paper.py`: central runs with an empty energy field | the loader crashed on `None` | none (tables only) |
+| `c75d362`, `7124de4` | `make_paper.py`: Pareto figure added, coverage axis 0-1, linear bytes axis in the tradeoff figure | figure review (docs/REVIEWER.md) | none (figures only) |
+| `66de563` | `pyproject.toml`: `jinja2>=3.1` added to dependencies | a fresh `uv sync` could not write the LaTeX tables | none (the same code, one declared dependency) |
+| later docs and analysis scripts | `analyze_v3b.py`, `contact_sheet.py`, `check_v3_runs.py`, `theory_real.py --stability`, `docs/*` | post-run analysis, G7, reviewer package | none (read saved runs only) |
+Runs, settings, arm list, hypotheses, pass rules and the framing rule are those of `freeze-v3`; every v3 run records commit `cf80f42` with an empty diff.
