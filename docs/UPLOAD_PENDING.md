@@ -21,6 +21,8 @@ plus the lock file; the rest of `runs/data_v2` and `runs/data_v3` are links to t
 Not attempted and not self-awarded. It passes only when an independent reproducer follows `docs/REVIEWER.md` and matches the main tables.
 Status: awaiting an external reproducer.
 
+Paste-ready metadata and the steps: `docs/ZENODO_METADATA.md`.
+
 ## Done on 14 Dec 2026
 - **Section 1 uploaded** to `https://huggingface.co/datasets/AbbasABC/HiME-dataset`: `overlays/v2/` and `overlays/v3/`, each 281 files (280 data files + the lock file), 69 MB,
   staged from exactly the files named in the lock and verified with `sha256sum -c` before upload. Commits `e7c1f7760cb5f58e...` (v2) and `8e1204a1cbf04f79...` (v3).
