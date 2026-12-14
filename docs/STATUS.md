@@ -399,3 +399,9 @@ Runs, settings, arm list, hypotheses, pass rules and the framing rule are those 
 - Step 8, `kmax` axes: **Done, inert** - run and recorded; they cannot change results because calibrated K is used.
 - Step 21, environment pin: **Done, not pinned** - regeneration verified bit-identical from a fresh clone; a committed `uv.lock` is a user decision.
 - Steps 1-10, 12-20, 21, 22: **Done**. Pending user actions: upload (destination and file list), Gate D (external reproducer).
+
+### Upload and Gate D (14 Dec 2026)
+- The user approved the destination chosen by the agent. The v2 and v3 seed overlays are uploaded to `AbbasABC/HiME-dataset` under `overlays/v2` and `overlays/v3`
+  (281 files each, lock-verified before upload, commits `e7c1f776...`, `8e1204a1...`); the release files were not touched. The Zenodo archives and `SHA256SUMS`
+  are prepared on WSL (`~/HiME/runs/zenodo`), publishing is the user's action. Details in `docs/UPLOAD_PENDING.md`.
+- **Gate D: skipped by the user's decision** (no second machine or independent person). It is not awarded and not attempted; the reviewer package remains available.

@@ -1,7 +1,7 @@
-# Pending user action: Hugging Face release and DOI deposit
+# Hugging Face overlays (uploaded 14 Dec 2026) and DOI deposit (archives ready, user publishes)
 
-Nothing has been uploaded. Each item below needs an explicit yes from the user for this exact upload (destination, files, licence),
-and a Hugging Face / Zenodo account action only the user can do. Prepared 3 Dec 2026 on the WSL machine (HPZ4-04).
+**Status 14 Dec 2026:** the user approved section 1 and the agent uploaded it to `AbbasABC/HiME-dataset` (see below). Section 2 is prepared on WSL; publishing it
+(Zenodo account, DOI) is the user's action. Original note: each item needed an explicit yes for this exact upload. Prepared 3 Dec 2026 on the WSL machine (HPZ4-04).
 
 ## 1. Seed overlays (for the existing Hugging Face dataset repo, as an additive `overlays/` folder; the release files stay untouched)
 | Overlay | Content | Lock file (sha256 of the lock file itself) |
@@ -20,3 +20,12 @@ plus the lock file; the rest of `runs/data_v2` and `runs/data_v3` are links to t
 ## 3. Gate D
 Not attempted and not self-awarded. It passes only when an independent reproducer follows `docs/REVIEWER.md` and matches the main tables.
 Status: awaiting an external reproducer.
+
+## Done on 14 Dec 2026
+- **Section 1 uploaded** to `https://huggingface.co/datasets/AbbasABC/HiME-dataset`: `overlays/v2/` and `overlays/v3/`, each 281 files (280 data files + the lock file), 69 MB,
+  staged from exactly the files named in the lock and verified with `sha256sum -c` before upload. Commits `e7c1f7760cb5f58e...` (v2) and `8e1204a1cbf04f79...` (v3).
+  Layout: `overlays/vN/derived/{splits,clients}/...` and `overlays/vN/vN_lock.sha256`.
+- **Section 2 prepared, not published:** on WSL in `~/HiME/runs/zenodo/` (not in git): `grid_v3.tgz` (26 MB), `grid_v2.tgz` (3 MB), `paper_v3.tgz` (8 MB), `paper_v2r.tgz` (3 MB),
+  `analysis_v3.tgz` (1 MB), `hime_freeze-v3_source.tgz` (source at tag `freeze-v3`), `hime_main_source.tgz` (source at `main`, commit `dcce351`), and `SHA256SUMS`.
+  To publish: copy that folder from the WSL machine, create a Zenodo record, upload the files, add the metadata (title "HiME v3 results and code", licence of your choice), publish.
+- **Gate D:** skipped by the user (no second machine or independent person available). Not awarded; the reviewer package stays in `docs/REVIEWER.md`.
