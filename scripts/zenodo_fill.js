@@ -15,18 +15,17 @@
     const dr = await (await fetch('/api/records/' + id + '/draft', {headers: H, credentials: 'same-origin'})).json();
     const fr = await (await fetch('/api/records/' + id + '/draft/files', {headers: H, credentials: 'same-origin'})).json();
     const files = (fr.entries || []).map(f => f.key + ' ' + f.size + ' ' + f.status);
-    const want = ['grid_v3.tgz', 'grid_v2.tgz', 'paper_v3.tgz', 'paper_v2r.tgz', 'analysis_v3.tgz', 'hime_freeze-v3_source.tgz', 'hime_main_source.tgz', 'SHA256SUMS'];
+    const want = ['grid_v2.tgz', 'paper_v3.tgz', 'paper_v2r.tgz', 'analysis_v3.tgz', 'hime_freeze-v3_source.tgz', 'hime_main_source.tgz', 'SHA256SUMS'];
     const have = (fr.entries || []).map(f => f.key);
     const missing = want.filter(w => !have.includes(w));
-    const grid = (fr.entries || []).find(f => f.key === 'grid_v3.tgz');
-    if (missing.length || !grid || grid.size < 10e6) {
+    if (missing.length) {
       banner('FILES PROBLEM - nothing changed\nmissing: ' + missing.join(', ') + '\n' + files.join('\n'), false);
       return;
     }
     const desc = '<p>Results and code for the HiME v3 study of UAV-assisted hierarchical federated learning with importance-weighted client sampling, on the building-damage labels of the 2024 Noto Peninsula earthquake. The study was preregistered and frozen at git tag freeze-v3 before any v3 test seed was read (docs/PREREGISTRATION_V3.md).</p>' +
       '<p>It compares HiME-3 with eleven tuned federated baselines at equal communication bytes, over 17,560 runs on 40 test seeds (7000-7019 and 8000-8019), with robustness axes (client dropout, stragglers, UAV count, channel, path loss, availability, backhaul), a UAV energy model, sparse-positive and tight-budget regimes, and degraded-imagery conditions.</p>' +
       '<p>Preregistered outcomes: the equal-bytes advantage over the best tuned baseline holds in the default and tight-budget settings in both test roles (criterion G5, passed). Fusion beats the image expert by 0.02 or more in no preregistered imagery condition in both roles (criterion G6, failed). The preregistered framing rule therefore gives a method paper.</p>' +
-      '<p>Contents: run records with provenance and manifests (grid_v3, grid_v2), paper tables and figures (paper_v3, paper_v2r), the preregistered analysis tables (analysis_v3), and the source code at the freeze tag and at the final commit, with SHA256SUMS. The seed overlays (splits and client partitions for seeds 5000-6019 and 7000-8019) are in the Hugging Face dataset repository AbbasABC/HiME-dataset under overlays/. Re-running the study needs the dataset, GPU embeddings and access to the gated DINOv3 weights (see docs/REVIEWER.md in the source archive). Independent reproduction has not been performed.</p>';
+      '<p>Contents: v2 run records with provenance and manifests (grid_v2), paper tables and figures (paper_v3, whose tables/all_runs.csv lists the metrics of every v3 run, and paper_v2r), the preregistered analysis tables (analysis_v3), and the source code at the freeze tag and at the final commit, with SHA256SUMS. The raw v3 run-record archive grid_v3.tgz (26 MB, listed in SHA256SUMS) could not be uploaded with this version and will be added as a new version of this record. The seed overlays (splits and client partitions for seeds 5000-6019 and 7000-8019) are in the Hugging Face dataset repository AbbasABC/HiME-dataset under overlays/. Re-running the study needs the dataset, GPU embeddings and access to the gated DINOv3 weights (see docs/REVIEWER.md in the source archive). Independent reproduction has not been performed.</p>';
     const md = Object.assign({}, dr.metadata, {
       resource_type: {id: 'dataset'},
       title: 'HiME v3: results and code for hierarchical UAV-assisted federated learning on 2024 Noto earthquake building damage',
@@ -41,7 +40,7 @@
         {identifier: 'https://github.com/AbbasCherri/HiME', scheme: 'url', relation_type: {id: 'issupplementto'}, resource_type: {id: 'software'}},
         {identifier: 'https://huggingface.co/datasets/AbbasABC/HiME-dataset', scheme: 'url', relation_type: {id: 'issupplementedby'}, resource_type: {id: 'dataset'}}
       ],
-      additional_descriptions: [{description: 'Gate D (independent reproduction) was not performed. The environment is not pinned by a lock file; a fresh install of the source reproduced all 19 paper tables bit-identically from the saved runs.', type: {id: 'notes'}}]
+      additional_descriptions: [{description: 'The raw v3 run-record archive grid_v3.tgz is not part of this version (upload failed); it will follow as a new version. Gate D (independent reproduction) was not performed. The environment is not pinned by a lock file; a fresh install of the source reproduced all 19 paper tables bit-identically from the saved runs.', type: {id: 'notes'}}]
     });
     const put = await fetch('/api/records/' + id + '/draft', {method: 'PUT', headers: H, credentials: 'same-origin', body: JSON.stringify(Object.assign({}, dr, {metadata: md}))});
     const res = await put.json();
