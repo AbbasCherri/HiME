@@ -42,7 +42,7 @@
       ],
       additional_descriptions: [{description: 'The raw v3 run-record archive grid_v3.tgz is not part of this version (upload failed); it will follow as a new version. Gate D (independent reproduction) was not performed. The environment is not pinned by a lock file; a fresh install of the source reproduced all 19 paper tables bit-identically from the saved runs.', type: {id: 'notes'}}]
     });
-    const put = await fetch('/api/records/' + id + '/draft', {method: 'PUT', headers: H, credentials: 'same-origin', body: JSON.stringify(Object.assign({}, dr, {metadata: md}))});
+    const put = await fetch('/api/records/' + id + '/draft', {method: 'PUT', headers: H, credentials: 'same-origin', body: JSON.stringify(Object.assign({}, dr, {metadata: md, pids: {}}))});
     const res = await put.json();
     const ok = put.status === 200 && !(res.errors && res.errors.length);
     banner((ok ? 'DRAFT FILLED (not published)' : 'PUT FAILED ' + put.status) + '\nfiles: ' + files.length + '\n' + files.join('\n') + '\ntitle: ' + (res.metadata && res.metadata.title) + '\ncreators: ' + JSON.stringify(res.metadata && res.metadata.creators) + '\nlicence: ' + JSON.stringify(res.metadata && res.metadata.rights && res.metadata.rights.map(r => r.id)) + '\nerrors: ' + JSON.stringify(res.errors || res.message || null).slice(0, 600), ok);
