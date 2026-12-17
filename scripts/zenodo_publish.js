@@ -11,6 +11,10 @@
     d.textContent = text;
   };
   try {
+    const fr = await (await fetch('/api/records/' + id + '/draft/files', {headers: H, credentials: 'same-origin'})).json();
+    for (const f of (fr.entries || [])) {                       // drop half-finished uploads so the publish cannot trip on them
+      if (f.status !== 'completed') await fetch('/api/records/' + id + '/draft/files/' + f.key, {method: 'DELETE', headers: H, credentials: 'same-origin'});
+    }
     const dr = await (await fetch('/api/records/' + id + '/draft', {headers: H, credentials: 'same-origin'})).json();
     const m = dr.metadata || {};
     const ready = m.title && m.title.indexOf('HiME v3') === 0 && m.description && m.creators && m.creators.length && m.rights && m.rights.length && m.resource_type && m.resource_type.id === 'dataset';
